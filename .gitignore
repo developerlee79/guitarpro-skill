@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+docs/
+.DS_Store
+.env*
+*.mp3
+*.wav
+*.gp
+*.gp3
+*.gp4
+*.gp5
+*.gpx
+!test/fixtures/*.gp
