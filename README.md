@@ -4,11 +4,65 @@ A local MCP server that lets Claude and other MCP clients help you write and pol
 
 Ask for a change in plain language, and only the bars you named are rewritten. Tone, effects, backing audio and every other bar stay as they were.
 
-**Status:** early development. Nothing is installable yet.
+**Status:** early development. It runs from source and is not published yet.
+
+## What you can ask
+
+- "Read this song and tell me how it is built."
+- "Turn the first four bars of the main groove into a breakdown. Guitar, bass and drums should lock together."
+- "Keep the bassline in bars 9 to 16 and write a new guitar and drum part over it."
+- "I liked the previous version better. Go back and only change the drums."
+
+Every change is saved as a new file next to the original (`song-v2.gp`, `song-v3.gp`). Nothing is overwritten.
+
+## Setup
+
+Requires Node.js 22 or newer. Guitar Pro is only needed to open the result.
+
+```sh
+git clone https://github.com/developerlee79/guitarpro-mcp.git
+cd guitarpro-mcp
+npm ci
+npm run build
+```
+
+Claude Code:
+
+```sh
+claude mcp add --scope user guitarpro -- node "$PWD/dist/cli.js"
+```
+
+Claude Desktop and other clients, with the absolute path of your checkout:
+
+```json
+{
+  "mcpServers": {
+    "guitarpro": {
+      "command": "node",
+      "args": ["/path/to/guitarpro-mcp/dist/cli.js"]
+    }
+  }
+}
+```
+
+## Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `list_scores` | Find Guitar Pro files and saved versions in a folder |
+| `inspect_score` | Tempo, key, sections, tracks, tunings and drum sounds |
+| `read_bars` | Exact notes of any tracks and bars, or the whole song |
+| `replace_bars` | Replace bars on one or more tracks and save a new version |
+| `compare_scores` | Bars that differ between two versions |
+
+## Limits
+
+- Editing needs a Guitar Pro 7 or 8 file (`.gp`). Older formats can be read. Save them as `.gp` in Guitar Pro to edit them.
+- Tracks and bars cannot be added yet. Tempo, time signatures, sections and lyrics cannot be changed yet.
+- Only tabs and drums can be edited, not tracks without strings.
+- The model cannot hear the result. You can.
 
 ## Development
-
-Requires Node.js 22 or newer.
 
 ```sh
 npm ci
