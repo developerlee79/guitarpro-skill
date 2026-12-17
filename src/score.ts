@@ -3,6 +3,7 @@ import { EditError } from './errors.js';
 
 export type Score = alphaTab.model.Score;
 export type MasterBar = alphaTab.model.MasterBar;
+export type Track = alphaTab.model.Track;
 export type Staff = alphaTab.model.Staff;
 export type Bar = alphaTab.model.Bar;
 export type Voice = alphaTab.model.Voice;

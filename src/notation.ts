@@ -9,6 +9,7 @@ interface SourceNode {
 
 interface PropertyNode extends SourceNode {
   readonly property: { readonly text: string };
+  readonly arguments?: { readonly arguments: readonly SourceNode[] };
 }
 
 interface PropertyListNode extends SourceNode {
@@ -28,8 +29,13 @@ export interface BeatNode extends SourceNode {
   readonly beatMultiplierValue?: { readonly value: number };
 }
 
+interface MetaDataNode extends SourceNode {
+  readonly tag: { readonly tag: { readonly text: string } };
+  readonly properties?: PropertyListNode;
+}
+
 interface BarNode {
-  readonly metaData: readonly (SourceNode & { readonly tag: { readonly tag: { readonly text: string } } })[];
+  readonly metaData: readonly MetaDataNode[];
   readonly beats: readonly BeatNode[];
   readonly pipe?: SourceNode;
 }
@@ -75,7 +81,7 @@ function exportStaff(staff: Staff, bars: readonly Bar[]): string {
   return new alphaTab.exporter.AlphaTexExporter().exportToString(scoreView, settings);
 }
 
-export function writeVoice(bar: Bar, voice: Voice): string {
+export function writeVoice(bar: Bar, voice: Voice, startsWithDynamics = true): string {
   if (voice.isEmpty) return '';
   const notation = exportStaff(bar.staff, [view(bar, { index: 0, voices: [voice] })]);
   const beats = parse(notation).bars.flatMap((b) => b.beats);
@@ -83,7 +89,7 @@ export function writeVoice(bar: Bar, voice: Voice): string {
     throw new Error(`Bar ${bar.index + 1} has ${voice.beats.length} beats but ${beats.length} were written`);
   }
   const source = codePoints(notation);
-  return beats.map((beat, i) => writeBeat(source, beat, i === 0 ? voice.beats[0]!.dynamics : undefined)).join(' ');
+  return beats.map((beat, i) => writeBeat(source, beat, startsWithDynamics && i === 0 ? voice.beats[0]!.dynamics : undefined)).join(' ');
 }
 
 function writeBeat(source: SourceText, beat: BeatNode, dynamics: alphaTab.model.DynamicValue | undefined): string {
@@ -236,6 +242,13 @@ function writeDonor(staff: Staff, bars: readonly DonorBar[]): { notation: string
     append('\n');
   }
   return { notation: parts.join(''), segments };
+}
+
+export function instrumentOf(staff: Staff): string {
+  const metaData = parse(writeHeader(staff)).bars.flatMap((b) => b.metaData);
+  const instrument = metaData.flatMap((m) => m.properties?.properties ?? []).find((p) => nameOf(p) === 'instrument');
+  const { text, value } = instrument!.arguments!.arguments[0] as { text?: string; value?: number };
+  return text ?? `MIDI program ${value}`;
 }
 
 function writeHeader(staff: Staff): string {

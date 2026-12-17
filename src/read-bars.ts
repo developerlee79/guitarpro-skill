@@ -1,5 +1,5 @@
 import { writeVoice } from './notation.js';
-import { assertBarRange, findStaff, loadScore } from './score.js';
+import { type Score, assertBarRange, findStaff, loadScore } from './score.js';
 
 export interface BarRange {
   readonly track: number;
@@ -15,10 +15,14 @@ export interface BarNotation {
 }
 
 export function readBars(bytes: Uint8Array, range: BarRange): BarNotation[] {
-  const staff = findStaff(loadScore(bytes), range.track, range.staff);
+  return readScoreBars(loadScore(bytes), range);
+}
+
+export function readScoreBars(score: Score, range: BarRange, repeatDynamics = true): BarNotation[] {
+  const staff = findStaff(score, range.track, range.staff);
   assertBarRange(staff, range.from, range.to);
-  return staff.bars.slice(range.from - 1, range.to).map((bar) => {
-    const voices = bar.voices.map((voice) => writeVoice(bar, voice));
+  return staff.bars.slice(range.from - 1, range.to).map((bar, i) => {
+    const voices = bar.voices.map((voice) => writeVoice(bar, voice, repeatDynamics || i === 0));
     const used = voices.findLastIndex((v) => v !== '') + 1;
     return {
       bar: bar.index + 1,
