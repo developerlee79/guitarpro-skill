@@ -10,6 +10,10 @@ export function resolvePath(path: string): string {
   return resolve(/^~(?=$|[\\/])/.test(path) ? join(homedir(), path.slice(1)) : path);
 }
 
+export function withoutVersion(name: string): string {
+  return name.replace(VERSION_SUFFIX, '');
+}
+
 export async function readScoreFile(path: string): Promise<Uint8Array> {
   const file = resolvePath(path);
   if (!SCORE_FILE.test(file)) {
@@ -21,7 +25,7 @@ export async function readScoreFile(path: string): Promise<Uint8Array> {
 export async function saveNextVersion(sourcePath: string, bytes: Uint8Array): Promise<string> {
   const source = resolvePath(sourcePath);
   const extension = extname(source);
-  const name = basename(source, extension).replace(VERSION_SUFFIX, '');
+  const name = withoutVersion(basename(source, extension));
   const versions = (await readdir(dirname(source))).flatMap((file) => {
     const stem = basename(file, extname(file));
     const version = VERSION_SUFFIX.exec(stem);
