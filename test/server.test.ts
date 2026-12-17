@@ -30,15 +30,41 @@ async function call(name: string, args: Record<string, unknown>) {
   return { text: content!.text, isError: result.isError === true };
 }
 
+async function scores() {
+  return (await readdir(folder)).filter((file) => file.endsWith('.gp'));
+}
+
+const BRIEF = {
+  form: 'A short fixture with seven bars and no marked sections at all.',
+  feel: '140 BPM in 4/4, steady eighth notes with the snare on two and four.',
+  roles: 'Guitar and bass play the same rhythm, drums keep a plain beat below.',
+  harmony: 'F major, everything stays close to the low open C string.',
+  style: 'Palm muted low notes with open chords. Fast leads would sound foreign.',
+};
+
+const INTENT = {
+  request: 'make bar two heavier',
+  basis: 'request_is_concrete',
+  plan: 'One long note replaces the eighth notes so that the bar opens up.',
+  expect: [{ measure: 'hit_rate', track: 1, change: 'down' }],
+};
+
+async function edit(args: Record<string, unknown>) {
+  await call('save_song_brief', { path: args.path, ...BRIEF });
+  return call('replace_bars', { intent: INTENT, ...args });
+}
+
 describe('tools', () => {
   test('are offered with descriptions that clients do not cut off', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'analyze_song',
       'compare_scores',
       'inspect_score',
       'list_scores',
       'read_bars',
       'replace_bars',
+      'save_song_brief',
     ]);
     for (const tool of tools) expect(tool.description!.length).toBeLessThan(2048);
     expect(client.getInstructions()!.length).toBeLessThan(2048);
@@ -64,37 +90,45 @@ describe('tools', () => {
       { track: 1, from: 2, bars: [':8 (0.6 0.5 0.4) 0.6{pm} r 0.6{pm} (1.6 1.5 1.4) r x.6 x.6'] },
       { track: 3, from: 2, bars: [':4 ("Kick (hit)" "Crash high (hit)") r "Snare (hit)" r'] },
     ];
-    const { text } = await call('replace_bars', { path, edits });
+    const intent = { ...INTENT, expect: [{ measure: 'palm_mute', track: 1, change: 'down' }] };
+    const { text } = await edit({ path, edits, intent });
     const saved = join(folder, 'song-v2.gp');
-    expect(text).toBe(`Saved ${saved}\nTrack 1 Guitar: bars 2\nTrack 3 Drums: bars 2`);
+    expect(text).toContain(`Saved ${saved}\nTrack 1 Guitar: bars 2\nTrack 3 Drums: bars 2\n`);
     expect(new Uint8Array(await readFile(path))).toEqual(song);
     expect(changedCells(song, new Uint8Array(await readFile(saved)))).toHaveLength(2);
   });
 
   test('versions are numbered on and never overwritten', async () => {
     const edits = [{ track: 1, from: 2, bars: ['0.6.1'] }];
-    await call('replace_bars', { path, edits });
-    await call('replace_bars', { path: join(folder, 'song-v2.gp'), edits });
-    await call('replace_bars', { path, edits });
-    expect((await readdir(folder)).sort()).toEqual(['song-v2.gp', 'song-v3.gp', 'song-v4.gp', 'song.gp']);
+    await edit({ path, edits });
+    await edit({
+      path: join(folder, 'song-v2.gp'),
+      edits: [{ track: 1, from: 1, bars: ['0.6.1'] }],
+    });
+    await edit({ path, edits });
+    expect((await scores()).sort()).toEqual(['song-v2.gp', 'song-v3.gp', 'song-v4.gp', 'song.gp']);
   });
 
   test('parallel edits all get their own version', async () => {
     const edits = [{ track: 1, from: 2, bars: ['0.6.1'] }];
-    const results = await Promise.all([1, 2, 3, 4].map(() => call('replace_bars', { path, edits })));
+    const results = await Promise.all([1, 2, 3, 4].map(() => edit({ path, edits })));
     expect(results.filter((result) => result.isError)).toEqual([]);
-    expect(await readdir(folder)).toHaveLength(5);
+    expect(await scores()).toHaveLength(5);
   });
 
   test('a rejected edit explains the problem and saves nothing', async () => {
-    const result = await call('replace_bars', { path, edits: [{ track: 1, from: 2, bars: [':4 0.6 0.6 0.6'] }] });
+    const result = await edit({ path, edits: [{ track: 1, from: 2, bars: [':4 0.6 0.6 0.6'] }] });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('Track 1, bar 2: the notes last 3 quarter notes, but 4/4 needs 4');
-    expect(await readdir(folder)).toEqual(['song.gp']);
+    expect(await scores()).toEqual(['song.gp']);
   });
 
   test('compare_scores names the bars that differ', async () => {
-    await call('replace_bars', { path, edits: [{ track: 2, from: 1, bars: ['0.4.1', '0.4.1'] }] });
+    await edit({
+      path,
+      edits: [{ track: 2, from: 1, bars: ['0.4.1', '0.4.1'] }],
+      intent: { ...INTENT, expect: [{ measure: 'hit_rate', track: 2, change: 'down' }] },
+    });
     const after = join(folder, 'song-v2.gp');
     expect((await call('compare_scores', { before: path, after })).text).toBe('Track 2 Bass: bars 1-2');
     expect((await call('compare_scores', { before: path, after: path })).text).toBe('The notes are identical.');
@@ -135,7 +169,7 @@ describe('tools', () => {
     expect((await call('read_bars', { path, from: 4, to: 4 })).text).toContain(
       '4 (4/4): repeat sign, plays the bars before it again',
     );
-    const { text } = await call('replace_bars', { path, edits: [{ track: 1, from: 4, bars: ['7.6.1'] }] });
+    const { text } = await edit({ path, edits: [{ track: 1, from: 4, bars: ['7.6.1'] }], intent: { ...INTENT, expect: [{ measure: 'pitch', track: 1, change: 'up' }] } });
     expect(text).toContain('Track 1 Guitar: bars 4');
     expect((await call('read_bars', { path: join(folder, 'song-v2.gp'), from: 4, to: 5 })).text).toBe(
       'Track 1 Guitar\n4 (4/4): 7.6.1{dy f}\n5: 0.6.1',
@@ -156,11 +190,86 @@ describe('tools', () => {
   });
 });
 
+describe('understanding before editing', () => {
+  const edits = [{ track: 1, from: 2, bars: ['0.6.1'] }];
+
+  test('an edit without a brief is refused', async () => {
+    const result = await call('replace_bars', { path, edits, intent: INTENT });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('save_song_brief');
+    expect(await scores()).toEqual(['song.gp']);
+  });
+
+  test('the brief is shown with the song and shared by its versions', async () => {
+    expect((await call('inspect_score', { path })).text).toContain('No saved brief');
+    await edit({ path, edits });
+    const { text } = await call('inspect_score', { path: join(folder, 'song-v2.gp') });
+    expect(text).toContain('## What each instrument does\n\nGuitar and bass play the same rhythm');
+  });
+
+  test('a brief for a song with other bars or tracks is outdated', async () => {
+    await call('save_song_brief', { path, ...BRIEF });
+    await writeFile(path, exportNotation('\\track "Guitar" \\staff {tabs} 0.6.1 | 0.6.1'));
+    expect((await call('inspect_score', { path })).text).toContain('The saved brief is outdated');
+    expect((await call('replace_bars', { path, edits, intent: INTENT })).isError).toBe(true);
+  });
+
+  test('a brief the user corrected is never overwritten silently', async () => {
+    await call('save_song_brief', { path, ...BRIEF });
+    const file = join(folder, 'song.brief.md');
+    const corrected = (await readFile(file, 'utf8')).replace('F major', 'D minor');
+    await writeFile(file, corrected);
+    const refused = await call('save_song_brief', { path, ...BRIEF });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('D minor');
+    expect(await readFile(file, 'utf8')).toBe(corrected);
+    expect((await call('save_song_brief', { path, ...BRIEF, replacesExisting: true })).isError).toBe(false);
+  });
+
+  test('an edit is refused when the notes do the opposite of the plan', async () => {
+    const busier = [{ track: 1, from: 2, bars: [`:16 ${'0.6 '.repeat(16).trim()}`] }];
+    const result = await edit({ path, edits: busier });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('hit_rate of track 1 in bars 2: expected down, 4.7 per second before, 9.3 per second after');
+    expect(await scores()).toEqual(['song.gp']);
+  });
+
+  test('the report compares the passage and names what keeps playing', async () => {
+    const { text } = await edit({ path, edits });
+    expect(text).toContain('hit_rate of track 1 in bars 2: expected down, 4.7 per second before, 0.6 per second after');
+    expect(text).toContain('2. Bass keeps playing unchanged, 4.7 hits/s');
+    expect(text).toContain('Pulse before: snare usually every 0.86 s, in 1 of 1 bars, after: snare usually every 0.86 s, in 1 of 1 bars');
+  });
+
+  test('bars that were only sent along are not part of the measured passage', async () => {
+    const { text } = await call('read_bars', { path, tracks: [1], from: 1, to: 1 });
+    const unchanged = text.split(': ')[1]!;
+    const result = await edit({ path, edits: [{ track: 1, from: 1, bars: [unchanged, '0.6.1'] }] });
+    expect(result.text).toContain('Measured in bars 2:');
+  });
+
+  test('notes and registers that are new to the song are pointed out', async () => {
+    const foreign = [{ track: 1, from: 2, bars: ['(1.6 20.1).1'] }];
+    const { text } = await edit({ path, edits: foreign });
+    expect(text).toContain('Notes that appear nowhere else in the song: Db');
+    expect(text).toContain('1. Guitar goes up to Bb5, higher than anywhere else in the song');
+  });
+
+  test('a track number is asked for when the measure needs one', async () => {
+    const intent = { ...INTENT, expect: [{ measure: 'silence', change: 'up' }] };
+    expect((await edit({ path, edits, intent })).text).toContain('needs a track number');
+  });
+});
+
 describe('notation guide', () => {
   test('every example can be used as written', async () => {
     await writeFile(path, exportNotation(`\\track "Guitar" \\staff {tabs} \\ts (4 4) ${'0.6.1 | '.repeat(20)} 0.6.1`));
     const bars = NOTATION_EXAMPLES.map(([notation]) => notation);
-    const { text, isError } = await call('replace_bars', { path, edits: [{ track: 1, from: 2, bars }] });
+    const { text, isError } = await edit({
+      path,
+      edits: [{ track: 1, from: 2, bars }],
+      intent: { ...INTENT, expect: [{ measure: 'hit_rate', track: 1, change: 'up' }] },
+    });
     expect(isError, text).toBe(false);
   });
 });

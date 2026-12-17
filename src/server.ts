@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { analyzeSong } from './analyze.js';
+import { BRIEF_PARTS, loadBrief, saveBrief } from './brief.js';
 import { describeBars, describeDifferences, describeScore } from './describe.js';
 import { EditError } from './errors.js';
 import { listScoreFiles, readScoreFile, saveNextVersion } from './files.js';
 import { INSTRUCTIONS, NOTATION_GUIDE } from './guide.js';
+import { MEASURE_NAMES, checkExpectations, describeEffect, findPassage } from './intent.js';
 import { replaceBars } from './replace-bars.js';
-import { type Score, loadScore } from './score.js';
+import { type Score, assertBarRange, findStaff, loadScore } from './score.js';
 
 const MAX_LISTED_FILES = 50;
 const MAX_RESPONSE_LENGTH = 50_000;
@@ -15,6 +18,8 @@ const { version } = JSON.parse(readFileSync(new URL('../package.json', import.me
 
 const path = z.string().min(1).describe('Path of a Guitar Pro file. "~" is the home folder.');
 const number = z.number().int().min(1);
+
+const part = z.string().min(40);
 
 const reads = { readOnlyHint: true, openWorldHint: false };
 const writes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
@@ -68,7 +73,63 @@ export function createServer(): McpServer {
       inputSchema: z.object({ path }),
       annotations: reads,
     },
-    (input) => respond(async () => describeScore(await open(input.path))),
+    (input) =>
+      respond(async () => {
+        const score = await open(input.path);
+        const brief = await loadBrief(input.path, score);
+        const status = !brief
+          ? 'No saved brief. Editing needs one: analyze_song, read_bars, then save_song_brief.'
+          : brief.isCurrent
+            ? `Saved brief (${brief.path}):\n${brief.text}`
+            : `The saved brief is outdated because tracks or bars were added or removed. Update it with save_song_brief.\n${brief.text}`;
+        return `${describeScore(score)}\n\n${status}`;
+      }),
+  );
+
+  server.registerTool(
+    'analyze_song',
+    {
+      title: 'Analyze song',
+      description:
+        'Measured facts for every section: length in seconds, pulse (how often the snare lands), roots, and for each instrument its density, silence, range, palm mutes, most common rhythm and how often it hits with the kick. Use it to understand the song and to check what you say about it.',
+      inputSchema: z.object({
+        path,
+        from: number.optional().describe('First bar of a passage. The whole song by section if omitted.'),
+        to: number.optional().describe('Last bar of the passage'),
+      }),
+      annotations: reads,
+    },
+    (input) =>
+      respond(async () => {
+        const score = await open(input.path);
+        const span = { from: input.from ?? 1, to: input.to ?? score.masterBars.length };
+        assertBarRange(findStaff(score, 1), span.from, span.to);
+        return analyzeSong(score, span.from, span.to);
+      }),
+  );
+
+  server.registerTool(
+    'save_song_brief',
+    {
+      title: 'Save song brief',
+      description:
+        'Write down how this song works, in words, based on analyze_song and read_bars. It is stored next to the song, shown by inspect_score and required for editing. The user can read and correct it. Be specific to this song and cite bars.',
+      inputSchema: z.object({
+        path,
+        form: part.describe(`${BRIEF_PARTS.form}: the sections with their bars, how energy rises and falls, how changes are set up`),
+        feel: part.describe(`${BRIEF_PARTS.feel}: BPM, meter, where the pulse lies, how dense or open each section is`),
+        roles: part.describe(`${BRIEF_PARTS.roles}: who leads, who supports, what locks together, who rests where`),
+        harmony: part.describe(`${BRIEF_PARTS.harmony}: key, root movement, typical chords and intervals, tuning and register`),
+        style: part.describe(`${BRIEF_PARTS.style}: recurring rhythms and techniques, and what would sound foreign here`),
+        replacesExisting: z
+          .boolean()
+          .optional()
+          .describe('Needed to change an existing brief. Keep the corrections the user made.'),
+      }),
+      annotations: { ...writes, destructiveHint: true, idempotentHint: true },
+    },
+    ({ path: file, replacesExisting = false, ...brief }) =>
+      respond(async () => `Saved ${await saveBrief(file, await open(file), brief, replacesExisting)}. Tell the user they can correct it.`),
   );
 
   server.registerTool(
@@ -116,6 +177,28 @@ export function createServer(): McpServer {
             }),
           )
           .min(1),
+        intent: z.object({
+          request: z.string().min(1).describe("The user's own words"),
+          basis: z
+            .enum(['request_is_concrete', 'user_chose_option', 'user_left_it_to_me'])
+            .describe(
+              'Why the direction is settled: the request itself says what should happen musically, the user picked or confirmed an option you offered, or the user explicitly told you to decide. If none is true, do not call this tool. Offer 2 or 3 options first.',
+            ),
+          plan: z.string().min(40).describe('What will happen in these bars and how it fits the bars around them'),
+          expect: z
+            .array(
+              z.object({
+                measure: z.enum(MEASURE_NAMES),
+                track: number.optional().describe('Needed for everything except snare_spacing and kick_rate'),
+                staff: number.optional().describe('Only for tracks with more than one staff'),
+                change: z.enum(['up', 'down', 'same']).describe('Compared with the same bars before the edit'),
+              }),
+            )
+            .min(1)
+            .describe(
+              'The measurable core of the plan. A half-time feel is snare_spacing up. A busier part is hit_rate up. If an expectation is not met, nothing is saved.',
+            ),
+        }),
         allowBrokenLinks: z
           .boolean()
           .optional()
@@ -123,12 +206,28 @@ export function createServer(): McpServer {
       }),
       annotations: writes,
     },
-    ({ path: file, edits, allowBrokenLinks = false }) =>
+    ({ path: file, edits, intent, allowBrokenLinks = false }) =>
       respond(async () => {
-        const before = await readScoreFile(file);
-        const { bytes, linkChanges } = replaceBars(before, edits, { allowBrokenLinks });
+        const source = await readScoreFile(file);
+        const before = loadScore(source);
+        const brief = await loadBrief(file, before);
+        if (!brief?.isCurrent) {
+          throw new EditError(
+            'missing-brief',
+            brief
+              ? `The brief of this song is outdated because tracks or bars were added or removed. Check it with analyze_song and read_bars, keep what is still true, save it with save_song_brief, then edit.\n\n${brief.text}`
+              : 'There is no brief of this song. Study it with analyze_song and read_bars, save what you learned with save_song_brief, then edit.',
+          );
+        }
+        const { bytes, linkChanges } = replaceBars(source, edits, { allowBrokenLinks });
+        const after = loadScore(bytes);
+        const passage = findPassage(before, after, edits);
+        const met = checkExpectations(passage, intent.expect);
         const summary = [
-          describeDifferences(loadScore(before), loadScore(bytes)),
+          describeDifferences(before, after),
+          'Expectations met:',
+          ...met,
+          describeEffect(passage),
           ...(linkChanges.length > 0 ? ['Connections that changed:', ...linkChanges] : []),
         ];
         return [`Saved ${await saveNextVersion(file, bytes)}`, ...summary].join('\n');
