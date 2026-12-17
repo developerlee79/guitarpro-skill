@@ -4,6 +4,9 @@ export type EditErrorCode =
   | 'invalid-notation'
   | 'wrong-bar-length'
   | 'broken-links'
+  | 'missing-brief'
+  | 'existing-brief'
+  | 'unmet-expectation'
   | 'verification-failed';
 
 export class EditError extends Error {
