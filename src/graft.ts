@@ -90,7 +90,7 @@ export function graftBars(targetSource: string, donorSource: string, placements:
   };
 
   const usage = Map.groupBy(target.barIds.flat(), (id) => id);
-  const barSplices = placements.map(({ masterBar, column, donorMasterBar }): Splice => {
+  const barSplices = placements.flatMap(({ masterBar, column, donorMasterBar }): Splice[] => {
     const targetId = target.barIds[masterBar]?.[column];
     const targetBar = targetId === undefined ? undefined : targetBars.get(targetId);
     const donorBar = donorBars.get(donor.barIds[donorMasterBar]?.[0] ?? '');
@@ -100,7 +100,11 @@ export function graftBars(targetSource: string, donorSource: string, placements:
     const copiedIds = ids(donorSource, requiredChild(donorBar, 'Voices')).map((id) =>
       id === NO_VOICE ? id : copy('Voice', id),
     );
-    return { start: voices.contentStart, end: voices.contentEnd, text: copiedIds.join(' ') };
+    const repeatSign = child(targetBar, 'SimileMark');
+    return [
+      { start: voices.contentStart, end: voices.contentEnd, text: copiedIds.join(' ') },
+      ...(repeatSign ? [{ start: repeatSign.start, end: repeatSign.end, text: '' }] : []),
+    ];
   });
 
   const poolSplices = POOLS.map((name): Splice => {

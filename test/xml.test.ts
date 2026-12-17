@@ -38,3 +38,13 @@ test('fills pools that were empty in the target', () => {
   expect(result).toContain('<Bar id="0"><Voices>-1 -1</Voices></Bar><Bar id="1"><Voices>0 -1</Voices></Bar>');
   expect(result).toContain('<Notes>\n<Note id="0"><Tie /></Note>\n</Notes>');
 });
+
+test('a replaced bar no longer repeats the bar before it', () => {
+  const target = score(
+    '<Bars><Bar id="0"><Voices>-1 -1</Voices><SimileMark>Simple</SimileMark></Bar><Bar id="1"><Voices>-1 -1</Voices><SimileMark>Simple</SimileMark></Bar></Bars>' +
+      '<Voices/><Beats/><Notes/><Rhythms/>',
+  );
+  const result = graftBars(target, donor, [{ masterBar: 0, column: 0, donorMasterBar: 0 }]);
+  expect(result).toContain('<Bar id="0"><Voices>0 -1</Voices></Bar>');
+  expect(result).toContain('<Bar id="1"><Voices>-1 -1</Voices><SimileMark>Simple</SimileMark></Bar>');
+});
