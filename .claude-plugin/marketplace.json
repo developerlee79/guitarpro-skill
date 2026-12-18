@@ -1,0 +1,14 @@
+{
+  "name": "guitarpro-skill",
+  "description": "Read, analyze and edit Guitar Pro files with Claude",
+  "owner": {
+    "name": "devle"
+  },
+  "plugins": [
+    {
+      "name": "guitarpro",
+      "source": "./plugins/guitarpro",
+      "description": "Read, analyze, compose and edit Guitar Pro files"
+    }
+  ]
+}

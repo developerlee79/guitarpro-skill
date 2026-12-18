@@ -73,7 +73,13 @@ describe('packaged ZIP', () => {
     for (const file of Object.keys(entries)) expect(file.startsWith(`${name}/`)).toBe(true);
   });
 
-  test.each(['SKILL.md', 'LICENSE', 'NOTICE.md', 'scripts/guitarpro.mjs'])('contains %s', (file) => {
+  test.each([
+    '.claude-plugin/plugin.json',
+    'skills/guitarpro/SKILL.md',
+    'skills/guitarpro/LICENSE',
+    'skills/guitarpro/NOTICE.md',
+    'skills/guitarpro/scripts/guitarpro.mjs',
+  ])('contains %s', (file) => {
     const found = Object.keys(entries).filter((k) => k.split('/').slice(1).join('/') === file);
     expect(found).toHaveLength(1);
   });
@@ -248,7 +254,7 @@ test.each(['EACCES', 'EPERM', 'EROFS'])('a %s error tells to copy the song to a 
 });
 
 test('NOTICE.md carries the licenses of the libraries inside alphaTab', () => {
-  const notice = strFromU8(unzipSync(new Uint8Array(readFileSync('dist/guitarpro.zip')))['guitarpro/NOTICE.md']!);
+  const notice = strFromU8(unzipSync(new Uint8Array(readFileSync('dist/guitarpro.zip')))['guitarpro/skills/guitarpro/NOTICE.md']!);
   for (const name of ['TinySoundFont', 'SFZero', 'Bravura', 'SIL OPEN FONT LICENSE', 'Permission is hereby granted']) {
     expect(notice).toContain(name);
   }

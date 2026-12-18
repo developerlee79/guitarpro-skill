@@ -1,9 +1,10 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { strToU8, zipSync } from 'fflate';
 import { NOTATION_GUIDE } from '../dist/guide.js';
 
-const FOLDER = 'dist/guitarpro';
+const PLUGIN = 'plugins/guitarpro';
+const SKILL = 'skills/guitarpro';
 const BUNDLED = {
   '@coderline/alphatab': 'https://github.com/CoderLine/alphaTab/tree/v{version}',
   fflate: 'https://github.com/101arrowz/fflate',
@@ -53,7 +54,12 @@ const files = {
   'scripts/guitarpro.mjs': bundle.outputFiles[0].text,
 };
 
-await mkdir(`${FOLDER}/scripts`, { recursive: true });
-for (const [name, content] of Object.entries(files)) await writeFile(`${FOLDER}/${name}`, content);
-const entries = Object.entries(files).map(([name, content]) => [`guitarpro/${name}`, strToU8(content)]);
+await rm(`${PLUGIN}/${SKILL}`, { recursive: true, force: true });
+await mkdir(`${PLUGIN}/${SKILL}/scripts`, { recursive: true });
+for (const [name, content] of Object.entries(files)) await writeFile(`${PLUGIN}/${SKILL}/${name}`, content);
+const manifest = '.claude-plugin/plugin.json';
+const entries = [
+  [`guitarpro/${manifest}`, strToU8(await readFile(`${PLUGIN}/${manifest}`, 'utf8'))],
+  ...Object.entries(files).map(([name, content]) => [`guitarpro/${SKILL}/${name}`, strToU8(content)]),
+];
 await writeFile('dist/guitarpro.zip', zipSync(Object.fromEntries(entries)));

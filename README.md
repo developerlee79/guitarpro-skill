@@ -20,17 +20,26 @@ Open requests get 2 or 3 concrete options first, because they can lead to very d
 
 ### Claude on the web, desktop and mobile
 
-1. Build the ZIP (see [Development](#development)). You find it at `dist/guitarpro.zip`.
-2. Turn on code execution and file creation in the Claude settings.
-3. Open [claude.ai/plugins](https://claude.ai/plugins), choose **Add**, then **Upload plugin**, and pick the ZIP. In older layouts it is under **Customize > Skills**.
+1. Turn on code execution and file creation in the Claude settings.
+2. Open [Customize > Plugins](https://claude.ai/customize/plugins), choose **Add**, then **Add marketplace**, and enter `developerlee79/guitarpro-skill`.
+3. Add the **guitarpro** plugin.
 4. Start a chat, attach a song and ask.
 
-Custom skills need a plan that supports them. See [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
+New versions arrive from the repository. Choose **Check for updates**, or turn on **Sync automatically** for the marketplace. The plugin is then also available in Claude Code when you sign in with the same account.
+
+To install without GitHub, download the repository, zip the folder `plugins/guitarpro` and upload it with **Add > Upload plugin**.
 
 ### Claude Code
 
-```sh
-unzip dist/guitarpro.zip -d ~/.claude/skills
+```text
+/plugin marketplace add developerlee79/guitarpro-skill
+/plugin install guitarpro@guitarpro-skill
+```
+
+Since Claude Code 2.1.275 one command does both:
+
+```text
+/plugin install guitarpro --marketplace developerlee79/guitarpro-skill
 ```
 
 ### As an MCP server
@@ -85,6 +94,8 @@ npm ci
 npm run build:skill
 npm test
 ```
+
+`npm run build:skill` writes the plugin to `plugins/guitarpro`. Commit it together with your change. CI fails when it is out of date.
 
 The tests build their own scores. To also check songs of your own, point `GP_CORPUS` at a folder of `.gp` files. Every track is read and written back, and no note may change.
 

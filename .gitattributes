@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.gp binary
 *.zip binary
+plugins/guitarpro/skills/** linguist-generated=true
