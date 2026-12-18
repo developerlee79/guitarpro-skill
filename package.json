@@ -1,8 +1,8 @@
 {
-  "name": "guitarpro-mcp",
+  "name": "guitarpro-skill",
   "version": "0.0.0",
   "private": true,
-  "description": "MCP server for editing Guitar Pro files with AI",
+  "description": "Claude skill for reading, analyzing and editing Guitar Pro files",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -19,13 +19,14 @@
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "build:skill": "npm run build && node scripts/build-skill.mjs",
     "typecheck": "tsc --noEmit",
-    "pretest": "npm run build",
+    "pretest": "npm run build:skill",
     "test": "vitest run"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/developerlee79/guitarpro-mcp.git"
+    "url": "git+https://github.com/developerlee79/guitarpro-skill.git"
   },
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.5.0",
     "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
