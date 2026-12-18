@@ -1,3 +1,4 @@
+import { groupBy } from './group-by.js';
 import { type Bars, soundsIn, staves } from './measure.js';
 import type { Beat, Score, Staff } from './score.js';
 
@@ -60,11 +61,11 @@ function lowestPitch(notes: readonly PitchedNote[]): number {
 }
 
 export function rootOf(score: Score, bar: number): number | undefined {
-  const parts = [...Map.groupBy(pitchedNotes(score, [bar]), (note) => note.staff).values()];
+  const parts = [...groupBy(pitchedNotes(score, [bar]), (note) => note.staff).values()];
   const lowest = parts.toSorted((a, b) => lowestPitch(a) - lowestPitch(b))[0];
   if (!lowest) return undefined;
   const weights = Array<number>(12).fill(0);
-  [...Map.groupBy(lowest, (note) => note.beat).values()].forEach((notes, i) => {
+  [...groupBy(lowest, (note) => note.beat).values()].forEach((notes, i) => {
     weights[lowestPitch(notes) % 12]! += notes[0]!.ticks + (i === 0 ? OPENING_WEIGHT : 0);
   });
   return heaviest(weights);

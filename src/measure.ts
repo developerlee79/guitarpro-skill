@@ -1,4 +1,5 @@
 import * as alphaTab from '@coderline/alphatab';
+import { groupBy } from './group-by.js';
 import type { Bar, Beat, Note, Score, Staff } from './score.js';
 
 const QUARTER_TICKS = 960;
@@ -56,7 +57,7 @@ interface Hit {
 }
 
 function hits(staff: Staff, bars: Bars): Hit[] {
-  const groups = Map.groupBy(soundsIn(staff, bars), ({ bar, start }) => `${bar}:${start}`);
+  const groups = groupBy(soundsIn(staff, bars), ({ bar, start }) => `${bar}:${start}`);
   return [...groups.values()].flatMap((sounds) => {
     const notes = sounds.flatMap((sound) => sound.beat.notes.filter((note) => !note.isTieDestination));
     return notes.length > 0 ? [{ bar: sounds[0]!.bar, tick: sounds[0]!.start, notes }] : [];

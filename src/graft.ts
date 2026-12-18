@@ -1,4 +1,5 @@
 import { EditError } from './errors.js';
+import { groupBy } from './group-by.js';
 import { type Splice, type XmlElement, applySplices, attribute, child, parseXml, requiredChild } from './xml.js';
 
 const POOLS = ['Voice', 'Beat', 'Note', 'Rhythm'] as const;
@@ -89,7 +90,7 @@ export function graftBars(targetSource: string, donorSource: string, placements:
     return [{ start: list.contentStart, end: list.contentEnd, text: copiedIds.join(' ') }];
   };
 
-  const usage = Map.groupBy(target.barIds.flat(), (id) => id);
+  const usage = groupBy(target.barIds.flat(), (id) => id);
   const barSplices = placements.flatMap(({ masterBar, column, donorMasterBar }): Splice[] => {
     const targetId = target.barIds[masterBar]?.[column];
     const targetBar = targetId === undefined ? undefined : targetBars.get(targetId);

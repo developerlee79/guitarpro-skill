@@ -1,5 +1,6 @@
 import { describePart, describePulse, listBars, partName, percent } from './analyze.js';
 import { EditError } from './errors.js';
+import { groupBy } from './group-by.js';
 import { pitchClassName, pitchClassWeights, pitchName } from './harmony.js';
 import { type Bars, type PartMeasures, barRange, measureDrums, measurePart, runsOf, soundingBar, staves } from './measure.js';
 import { writeVoice } from './notation.js';
@@ -118,7 +119,7 @@ export function findPassage(before: Score, after: Score, edits: readonly BarEdit
   if (edited.every(({ bars }) => bars.length === 0)) {
     throw new EditError('invalid-target', 'The new bars are the same as the old ones, so there is nothing to save.');
   }
-  const changed = [...Map.groupBy(edited, ({ staff }) => staff)].map(([staff, parts]) => ({
+  const changed = [...groupBy(edited, ({ staff }) => staff)].map(([staff, parts]) => ({
     staff,
     bars: [...new Set(parts.flatMap((part) => part.bars))].toSorted((a, b) => a - b),
   }));
