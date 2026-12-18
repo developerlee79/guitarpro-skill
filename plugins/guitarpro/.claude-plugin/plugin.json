@@ -1,0 +1,11 @@
+{
+  "name": "guitarpro",
+  "displayName": "Guitar Pro",
+  "description": "Read, analyze, compose and edit Guitar Pro files. Rewrites chosen bars on guitar, bass and drums while tone, effects and all other bars stay untouched.",
+  "author": {
+    "name": "devle"
+  },
+  "homepage": "https://github.com/developerlee79/guitarpro-skill",
+  "repository": "https://github.com/developerlee79/guitarpro-skill",
+  "license": "MIT"
+}
