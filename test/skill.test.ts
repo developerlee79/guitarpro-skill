@@ -75,6 +75,7 @@ describe('packaged ZIP', () => {
 
   test.each([
     '.claude-plugin/plugin.json',
+    '.claude-plugin/icon.png',
     'skills/guitarpro/SKILL.md',
     'skills/guitarpro/LICENSE',
     'skills/guitarpro/NOTICE.md',

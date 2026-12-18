@@ -60,6 +60,7 @@ for (const [name, content] of Object.entries(files)) await writeFile(`${PLUGIN}/
 const manifest = '.claude-plugin/plugin.json';
 const entries = [
   [`guitarpro/${manifest}`, strToU8(await readFile(`${PLUGIN}/${manifest}`, 'utf8'))],
+  ['guitarpro/.claude-plugin/icon.png', new Uint8Array(await readFile(`${PLUGIN}/.claude-plugin/icon.png`))],
   ...Object.entries(files).map(([name, content]) => [`guitarpro/${SKILL}/${name}`, strToU8(content)]),
 ];
 await writeFile('dist/guitarpro.zip', zipSync(Object.fromEntries(entries)));
