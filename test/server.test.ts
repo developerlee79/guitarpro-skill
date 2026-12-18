@@ -13,7 +13,7 @@ let folder: string;
 let path: string;
 
 beforeAll(async () => {
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/cli.js'] }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/mcp.js'] }));
 });
 
 afterAll(() => client.close());
@@ -68,6 +68,14 @@ describe('tools', () => {
     ]);
     for (const tool of tools) expect(tool.description!.length).toBeLessThan(2048);
     expect(client.getInstructions()!.length).toBeLessThan(2048);
+  });
+
+  test('only replace_bars and save_song_brief are marked as changing files', async () => {
+    const { tools } = await client.listTools();
+    const changing = tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name);
+    expect(changing.sort()).toEqual(['replace_bars', 'save_song_brief']);
+    const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name);
+    expect(destructive).toEqual(['save_song_brief']);
   });
 
   test('inspect_score shows what is needed to write for each track', async () => {
