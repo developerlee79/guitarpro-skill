@@ -65,6 +65,8 @@ Claude cannot read Guitar Pro files by itself. The skill brings a program that t
 2. **Decide.** Claude has to say why the direction is settled: your request was concrete, you picked an option, or you left the choice to it.
 3. **Write and check.** Each edit states its intended effect, for example "the snare lands less often". The program measures the new bars. If they do something else, nothing is saved and Claude has to correct them.
 
+For new parts there is a step before writing. Left alone, a language model writes nearly the same riff for every song. The program therefore deals a few directions from a style sheet, drawn at random, and Claude sketches or describes them for you to choose from. A sketch that does not have the rhythm of its direction, or that is nearly the same as another one, is refused.
+
 Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is overwritten.
 
 | Command | Purpose |
@@ -73,9 +75,20 @@ Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is ove
 | `analyze_song` | Measured facts for each section and instrument |
 | `save_song_brief` | Store the understanding of the song next to it |
 | `read_bars` | Exact notes of any tracks and bars, or the whole song |
+| `study_reference` | How a real part is built: form, accents, steps, shapes, techniques, beats |
+| `save_style_sheet` | Describe a style in a file, checked for variety |
+| `suggest_directions` | Contrasting directions for a new part from style sheets |
 | `replace_bars` | Replace bars on one or more tracks, check the intended effect and save a new version |
 | `compare_scores` | Bars that differ between two versions |
 | `list_scores` | Guitar Pro files and saved versions in a folder |
+
+## Styles
+
+The program knows no genres, so it works for any. What a style consists of is written in a style sheet: rhythm grids, interval movement, forms, playing, drums, turns and the cliche to avoid. Claude writes it for the style you ask for, from songs you give it, from the web or from what it knows, and says which. You correct it like a brief.
+
+The program checks that the entries really differ, combines them at random and holds new parts to the result. Sheets are small files (`.style.json`) that you can keep, edit, share and reuse. Put them next to the song or name a folder.
+
+`study_reference` measures how a real part is built: which bars return and how they change, accents, steps, shapes, techniques and the beats under it. With it a sheet can also describe your own way of writing.
 
 ## Limits
 

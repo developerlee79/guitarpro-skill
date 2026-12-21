@@ -7,6 +7,10 @@ export type EditErrorCode =
   | 'missing-brief'
   | 'existing-brief'
   | 'unmet-expectation'
+  | 'too-similar'
+  | 'invalid-sheet'
+  | 'missing-sheet'
+  | 'existing-sheet'
   | 'verification-failed';
 
 export class EditError extends Error {

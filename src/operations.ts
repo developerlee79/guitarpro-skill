@@ -1,13 +1,20 @@
+import { basename, dirname } from 'node:path';
 import { z } from 'zod';
 import { analyzeSong } from './analyze.js';
 import { BRIEF_PARTS, loadBrief, saveBrief } from './brief.js';
+import { assertSketch, checkDifference, checkDirection, describeShapes } from './candidate.js';
 import { describeBars, describeDifferences, describeScore } from './describe.js';
+import { dealDirections, describeDirection, readCode, settingAt } from './directions.js';
 import { EditError } from './errors.js';
-import { listScoreFiles, readScoreFile, saveNextVersion } from './files.js';
+import { listScoreFiles, readScoreFile, resolvePath, saveNextVersion } from './files.js';
 import { NOTATION_GUIDE } from './guide.js';
+import { describeScale } from './harmony.js';
 import { MEASURE_NAMES, checkExpectations, describeEffect, findPassage } from './intent.js';
+import { barRange } from './measure.js';
+import { studyReference } from './reference.js';
 import { replaceBars } from './replace-bars.js';
 import { type Score, assertBarRange, findStaff, loadScore } from './score.js';
+import { SHEET_FIELDS, compareWithNeighbours, loadNeighbours, loadSheetOf, loadSheets, saveSheet } from './style-sheet.js';
 
 const MAX_LISTED_FILES = 50;
 const MAX_RESPONSE_LENGTH = 50_000;
@@ -17,7 +24,7 @@ const number = z.number().int().min(1);
 
 const part = z.string().min(40);
 
-type Effect = 'reads' | 'adds a version' | 'replaces a brief';
+type Effect = 'reads' | 'adds a version' | 'replaces a text';
 
 export interface Operation {
   readonly name: string;
@@ -45,6 +52,7 @@ export function explain(error: unknown): string {
   if (error instanceof EditError) return error.message;
   const { code, path: file, message } = error as NodeJS.ErrnoException;
   if (code === 'ENOENT') return `There is no file or folder at ${file}.`;
+  if (code === 'ENOTDIR') return `${file} is not in a folder. Give the path of a folder.`;
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
     return `Access to ${file} is not allowed. If the folder is read-only, copy the song to a writable folder and work there.`;
   }
@@ -118,7 +126,7 @@ export const OPERATIONS: readonly Operation[] = [
         .optional()
         .describe('Needed to change an existing brief. Keep the corrections the user made.'),
     }),
-    effect: 'replaces a brief',
+    effect: 'replaces a text',
     run: async ({ path: file, replacesExisting = false, ...brief }) =>
       `Saved ${await saveBrief(file, await open(file), brief, replacesExisting)}. Tell the user they can correct it.`,
   }),
@@ -147,6 +155,79 @@ export const OPERATIONS: readonly Operation[] = [
     },
   }),
   operation({
+    name: 'study_reference',
+    title: 'Study reference',
+    description:
+      'Measure how a real part is built: which bars return and which are changed, the rhythm of each shape, the steps of its lowest line, shapes of the hand, techniques and the beats under it. Use it on songs of a style the user likes, or on their own songs, to write a style sheet from facts. Give one section at a time.',
+    schema: z.object({
+      path,
+      track: number.describe('Track number from inspect_score, a guitar or bass'),
+      staff: number.optional().describe('Only for tracks with more than one staff'),
+      from: number.optional().describe('First bar. 1 if omitted.'),
+      to: number.optional().describe('Last bar. The last bar of the song if omitted.'),
+    }),
+    effect: 'reads',
+    run: async ({ path: file, track, staff, from = 1, to }) => {
+      const score = await open(file);
+      const part = findStaff(score, track, staff);
+      const last = to ?? score.masterBars.length;
+      assertBarRange(part, from, last);
+      return studyReference(score, part, barRange(from, last));
+    },
+  }),
+  operation({
+    name: 'save_style_sheet',
+    title: 'Save style sheet',
+    description:
+      'Write down what a style consists of, for any style. suggest_directions draws one entry of every list at random and combines them, so each entry must fit each entry of the other lists, and the entries of a list must really differ. A sheet with broken grids or little variety is refused. Research before writing: study_reference on real songs of the style, web pages about how it is played, only then your own memory. Split an umbrella term such as a whole scene into sub-styles with a sheet each.',
+    schema: z.strictObject({
+      folder: z.string().min(1).describe('Folder for the sheet, usually the folder of the song. "~" is the home folder.'),
+      ...SHEET_FIELDS,
+      replacesExisting: z.boolean().optional().describe('Needed to change an existing sheet. Keep the corrections the user made.'),
+    }),
+    effect: 'replaces a text',
+    run: async ({ folder, replacesExisting = false, ...sheet }) => {
+      const saved = await saveSheet(folder, sheet, replacesExisting);
+      const shared = compareWithNeighbours(sheet, await loadNeighbours(saved));
+      return [
+        `Saved ${saved}. Deal a few directions, read each as a whole and correct entries that contradict each other. Tell the user which entries rest only on general knowledge.`,
+        ...(shared.length > 0 ? ['Shared with other sheets in this folder. Ask whether this is true to both styles or only your habit:', ...shared] : []),
+      ].join('\n');
+    },
+  }),
+  operation({
+    name: 'suggest_directions',
+    title: 'Suggest directions',
+    description:
+      'Deal a few contrasting directions for a new part from style sheets: form, rhythm grid, notes, playing, drums and a turn. They are drawn at random, so every call gives others. Use it before you write new parts for a song, because without it parts come out alike. Rhythm grids have one character per step and a space between quarter notes: X is an accented or ringing hit, x a lighter or muted one, a dot is a step without a new hit.',
+    schema: z.object({
+      path,
+      sheets: z
+        .array(z.string().min(1))
+        .min(1)
+        .max(8)
+        .optional()
+        .describe('Style sheets (.style.json) or folders with sheets. The folder of the song if omitted.'),
+      bar: number.optional().describe('First bar of the part. 1 if omitted.'),
+      count: z.number().int().min(2).max(4).optional().describe('How many directions. 3 if omitted.'),
+    }),
+    effect: 'reads',
+    run: async ({ path: file, sheets, bar = 1, count = 3 }) => {
+      const score = await open(file);
+      assertBarRange(findStaff(score, 1), bar, bar);
+      const masterBar = score.masterBars[bar - 1]!;
+      const setting = settingAt(score, bar);
+      const styles = await loadSheets(sheets ?? [dirname(resolvePath(file))]);
+      const directions = dealDirections(styles, count, setting);
+      return [
+        `Bar ${bar}: ${setting.tempo} BPM, ${masterBar.timeSignatureNumerator}/${masterBar.timeSignatureDenominator}. Harmony of the song: ${describeScale(score, barRange(1, score.masterBars.length))}`,
+        ...(styles.length > count ? [`Dealt from ${styles.length} sheets: ${styles.map(({ path: sheet }) => basename(sheet)).join(', ')}. Name single files in "sheets" for particular styles.`] : []),
+        'These are starting points, not finished parts. Fit them to the hand shapes, range and key of this song.',
+        ...directions.map((direction) => `\n${describeDirection(direction, setting)}`),
+      ].join('\n');
+    },
+  }),
+  operation({
     name: 'replace_bars',
     title: 'Replace bars',
     description: `Replace bars on one or more tracks of a .gp file and save the result as a new version next to it. Effects, audio and all other bars stay as they are.\n${NOTATION_GUIDE}`,
@@ -165,9 +246,9 @@ export const OPERATIONS: readonly Operation[] = [
       intent: z.object({
         request: z.string().min(1).describe("The user's own words"),
         basis: z
-          .enum(['request_is_concrete', 'user_chose_option', 'user_left_it_to_me'])
+          .enum(['request_is_concrete', 'user_chose_option', 'user_left_it_to_me', 'sketch_to_choose_from'])
           .describe(
-            'Why the direction is settled: the request itself says what should happen musically, the user picked or confirmed an option you offered, or the user explicitly told you to decide. If none is true, do not call this tool. Offer 2 or 3 options first.',
+            'Why the direction is settled: the request itself says what should happen musically, the user picked or confirmed an option you offered, the user explicitly told you to decide, or this is a sketch of at most 4 bars that the user will compare with others. If none is true, do not call this tool. Offer 2 or 3 options first.',
           ),
         plan: z.string().min(40).describe('What will happen in these bars and how it fits the bars around them'),
         expect: z
@@ -179,10 +260,23 @@ export const OPERATIONS: readonly Operation[] = [
               change: z.enum(['up', 'down', 'same']).describe('Compared with the same bars before the edit'),
             }),
           )
-          .min(1)
           .describe(
-            'The measurable core of the plan. A half-time feel is snare_spacing up. A busier part is hit_rate up. If an expectation is not met, nothing is saved.',
+            'The measurable core of the plan. A half-time feel is snare_spacing up. A busier part is hit_rate up. If an expectation is not met, nothing is saved. May be an empty list when a direction is given.',
           ),
+        direction: z
+          .object({
+            code: z.string().min(1).describe('Code from suggest_directions, such as my-style:1.4.2.3.1.2'),
+            sheet: z.string().min(1).optional().describe('Sheet or folder the direction was dealt from. The folder of the song if omitted.'),
+            track: number.describe('Track that plays the rhythm of the direction'),
+            staff: number.optional().describe('Only for tracks with more than one staff'),
+          })
+          .optional()
+          .describe('The direction this part is written from. If the part does not have its rhythm, nothing is saved.'),
+        differentFrom: z
+          .array(path)
+          .max(4)
+          .optional()
+          .describe('Versions with other candidates for the same bars. If this one is nearly the same, nothing is saved.'),
       }),
       allowBrokenLinks: z
         .boolean()
@@ -191,6 +285,10 @@ export const OPERATIONS: readonly Operation[] = [
     }),
     effect: 'adds a version',
     run: async ({ path: file, edits, intent, allowBrokenLinks = false }) => {
+      if (intent.basis === 'sketch_to_choose_from') assertSketch(edits, intent.direction?.code);
+      const direction =
+        intent.direction &&
+        readCode([await loadSheetOf(intent.direction.code, intent.direction.sheet ?? dirname(resolvePath(file)))], intent.direction.code);
       const source = await readScoreFile(file);
       const before = loadScore(source);
       const brief = await loadBrief(file, before);
@@ -205,12 +303,17 @@ export const OPERATIONS: readonly Operation[] = [
       const { bytes, linkChanges } = replaceBars(source, edits, { allowBrokenLinks });
       const after = loadScore(bytes);
       const passage = findPassage(before, after, edits);
-      const met = checkExpectations(passage, intent.expect);
+      const met = direction && intent.expect.length === 0 ? [] : checkExpectations(passage, intent.expect);
+      const followed = direction ? [checkDirection(passage, direction, intent.direction!.track, intent.direction!.staff)] : [];
+      const others = await Promise.all((intent.differentFrom ?? []).map(async (other) => ({ path: other, score: await open(other) })));
+      const compared = checkDifference(passage, others);
       const summary = [
         describeDifferences(before, after),
-        'Expectations met:',
-        ...met,
+        ...(met.length > 0 ? ['Expectations met:', ...met] : []),
+        ...(followed.length > 0 ? ['Direction followed:', ...followed] : []),
+        ...(compared.length > 0 ? ['Compared with other versions:', ...compared] : []),
         describeEffect(passage),
+        ...describeShapes(passage),
         ...(linkChanges.length > 0 ? ['Connections that changed:', ...linkChanges] : []),
       ];
       return [`Saved ${await saveNextVersion(file, bytes)}`, ...summary].join('\n');

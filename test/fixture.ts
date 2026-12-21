@@ -3,6 +3,7 @@ import { strToU8, unzipSync, zipSync } from 'fflate';
 import { openArchive } from '../src/container.js';
 import { writeVoice } from '../src/notation.js';
 import { loadScore } from '../src/score.js';
+import type { Sheet } from '../src/style-sheet.js';
 import { applySplices, attribute, parseXml, requiredChild } from '../src/xml.js';
 
 export const NOTATION = `
@@ -101,4 +102,41 @@ export function cells(bytes: Uint8Array): Map<string, string> {
 export function changedCells(before: Uint8Array, after: Uint8Array): string[] {
   const updated = cells(after);
   return [...cells(before)].filter(([key, value]) => updated.get(key) !== value).map(([key]) => key);
+}
+
+const entries = (part: string) => ['first', 'second', 'third', 'fourth'].map((which) => `The ${which} example entry for ${part}`);
+
+export const rhythms = (...grids: string[]) => grids.map((grid) => ({ grid, note: 'A note about this rhythm' }));
+
+export const drums = (kick: string, snare: string) => ({ kick, snare, note: 'A note about this groove' });
+
+export function sheet(changes: Partial<Sheet> = {}): Sheet {
+  return {
+    name: 'Own Style',
+    sound: 'A sound that only exists in these tests',
+    tempo: [100, 140],
+    forms: entries('forms'),
+    rhythms: rhythms(
+      'X.x. ..x. X... ...x',
+      'X... x... .... ..x. | x... .... x... ..x.',
+      'xx x. xx x',
+      'X..x x... x..x .... | Xxx x.x x.x xxx',
+      'xxxx xxxx xxxx xxxx',
+      'x. x. x. x.',
+      '.x x. .x x.',
+      'Xxx x.x ... ..x',
+    ),
+    pitches: entries('pitches'),
+    textures: entries('textures'),
+    drums: [
+      drums('X... .... X... ....', '.... X... .... X...'),
+      drums('X. .x .x ..', '.. X. .. X.'),
+      drums('Xx. ..x X.. ...', '... X.. ... X..'),
+    ],
+    turns: entries('turns'),
+    reflex: 'The cliche of this style and its replacement',
+    listen: ['First Band, First Song', 'Second Band, Second Song'],
+    sources: ['General knowledge for every entry'],
+    ...changes,
+  };
 }

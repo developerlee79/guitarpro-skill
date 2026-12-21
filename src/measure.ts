@@ -7,7 +7,8 @@ const KICK = [35, 36];
 const SNARE = [38, 40];
 const SIDE_STICK = [37];
 const NOT_A_DRUM = /^(sticks|metronome)/i;
-const RHYTHM_STEPS = [960, 480, 320, 240, 160, 120];
+const SHEET_STEPS = [480, 320, 240, 160, 120];
+const RHYTHM_STEPS = [960, ...SHEET_STEPS];
 
 export type Bars = readonly number[];
 
@@ -50,13 +51,13 @@ export function soundsIn(staff: Staff, bars: Bars): Sound[] {
   });
 }
 
-interface Hit {
+export interface Hit {
   readonly bar: number;
   readonly tick: number;
   readonly notes: readonly Note[];
 }
 
-function hits(staff: Staff, bars: Bars): Hit[] {
+export function hits(staff: Staff, bars: Bars): Hit[] {
   const groups = groupBy(soundsIn(staff, bars), ({ bar, start }) => `${bar}:${start}`);
   return [...groups.values()].flatMap((sounds) => {
     const notes = sounds.flatMap((sound) => sound.beat.notes.filter((note) => !note.isTieDestination));
@@ -103,6 +104,10 @@ function timeline(score: Score): readonly BarTiming[] {
 
 export function secondsOf(score: Score, bars: Bars): number {
   return bars.reduce((sum, bar) => sum + timeline(score)[bar - 1]!.length, 0);
+}
+
+export function tempoOf(score: Score, bar: number): number {
+  return 60 / timeline(score)[bar - 1]!.points.at(-1)!.secondsPerTick / QUARTER_TICKS;
 }
 
 function timeAt(score: Score, { bar, tick }: Pick<Hit, 'bar' | 'tick'>): number {
@@ -222,20 +227,40 @@ export function measurePart(staff: Staff, bars: Bars): PartMeasures {
   };
 }
 
+function drumHitsOf(staff: Staff, bar: number, drum: 'kick' | 'snare'): Hit[] {
+  return hits(staff, [bar]).filter((hit) => hit.notes.some((note) => isDrum(note, drum === 'kick' ? KICK : SNARE)));
+}
+
 export function rhythmOf(staff: Staff, bar: number, drum?: 'kick' | 'snare'): string | undefined {
-  const sounds = drum === 'kick' ? KICK : SNARE;
-  const positions = new Set(
-    hits(staff, [bar])
-      .filter((hit) => drum === undefined || hit.notes.some((note) => isDrum(note, sounds)))
-      .map((hit) => hit.tick),
-  );
-  if (positions.size === 0) return undefined;
+  return writeGrid(staff, bar, drum ? drumHitsOf(staff, bar, drum) : hits(staff, [bar]), RHYTHM_STEPS, () => 'x');
+}
+
+export function gridOf(staff: Staff, bar: number, drum?: 'kick' | 'snare'): string | undefined {
+  const struck = drum ? drumHitsOf(staff, bar, drum) : hits(staff, [bar]);
+  const isShort = staff.track.score.masterBars[bar - 1]!.calculateDuration() < QUARTER_TICKS;
+  return writeGrid(staff, bar, struck, isShort ? [] : SHEET_STEPS, (hit) => (drum || !isLight(hit) ? 'X' : 'x'));
+}
+
+function isLight({ notes }: Hit): boolean {
+  const { None } = alphaTab.model.AccentuationType;
+  return notes.every((note) => note.accentuated === None && (note.isPalmMute || note.isDead || note.isGhost));
+}
+
+function writeGrid(
+  staff: Staff,
+  bar: number,
+  struck: readonly Hit[],
+  sizes: readonly number[],
+  markOf: (hit: Hit) => string,
+): string | undefined {
+  if (struck.length === 0) return undefined;
+  const marks = new Map(struck.map((hit) => [hit.tick, markOf(hit)]));
   const length = staff.track.score.masterBars[bar - 1]!.calculateDuration();
-  const step = RHYTHM_STEPS.find((size) => [length, ...positions].every((tick) => tick % size === 0));
+  const step = sizes.find((size) => [length, ...marks.keys()].every((tick) => tick % size === 0));
   if (step === undefined) return 'irregular';
   const perBeat = QUARTER_TICKS / step;
   return Array.from(
     { length: length / step },
-    (_, i) => `${i > 0 && i % perBeat === 0 ? ' ' : ''}${positions.has(i * step) ? 'x' : '.'}`,
+    (_, i) => `${i > 0 && i % perBeat === 0 ? ' ' : ''}${marks.get(i * step) ?? '.'}`,
   ).join('');
 }
