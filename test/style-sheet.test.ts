@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { EditError } from '../src/errors.js';
-import { OPERATIONS } from '../src/operations.js';
+import { OPERATIONS, explain } from '../src/operations.js';
 import { checkSheet, compareWithNeighbours, loadSheetOf, loadSheets, saveSheet, type Sheet } from '../src/style-sheet.js';
 import { drums, rhythms, sheet } from './fixture.js';
 
@@ -193,7 +193,8 @@ describe('files', () => {
 
     test('into a folder, not into a song', async () => {
       const song = await put('song.gp', 'notes');
-      await expect(saveSheet(song, sheet(), false)).rejects.toThrow(/folder/i);
+      const error = await saveSheet(song, sheet(), false).catch((thrown: unknown) => thrown);
+      expect(explain(error)).toMatch(/is not in a folder|There is no file or folder/);
       expect(await readFile(song, 'utf8')).toBe('notes');
     });
 
