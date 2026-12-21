@@ -25,6 +25,9 @@ The path of the program is relative to the folder of this file.
 | `analyze_song` | `from`, `to` (optional) |
 | `read_bars` | `tracks`, `from`, `to` (optional) |
 | `save_song_brief` | `form`, `feel`, `roles`, `harmony`, `style`, `replacesExisting` (optional) |
+| `study_reference` | `track`, `from`, `to` (optional) |
+| `save_style_sheet` | `folder` and the fields of the sheet instead of `path` |
+| `suggest_directions` | `sheets`, `bar`, `count` (optional) |
 | `replace_bars` | `edits`, `intent`, `allowBrokenLinks` (optional, only after the user agrees) |
 | `compare_scores` | `before` and `after` instead of `path` |
 | `list_scores` | `folder` instead of `path` |
@@ -39,7 +42,7 @@ Attached files are often in a read-only folder. Copy the song to a folder you ca
 
 `replace_bars` never overwrites a song. It saves `song-v2.gp`, `song-v3.gp` and so on. Give the user the newest version to download after every edit. To undo, continue from an earlier version.
 
-The brief is stored as `song.brief.md` next to the song. If the user attaches one, put it next to the copy of the song before you start. When a conversation ends with changes, offer the brief as well, so that the next one can start with it.
+The brief is stored as `song.brief.md` next to the song, style sheets as `.style.json`. If the user attaches some, put them next to the copy of the song before you start. When a conversation ends with changes, offer them as well, so that the next one can start with them.
 
 ## Understand
 
@@ -55,7 +58,35 @@ Describe each option by what happens in this song: pulse, density, who plays and
 
 When a request is already concrete, do not ask. Just do it.
 
+## Find a direction
+
+Your first idea for a new part is nearly the same for every song: even eighths from beat 1, muted open low string, power chords at frets 1, 3 and 6. Knowing this does not prevent it, and avoiding it on purpose only produces chords without a motif. So never start a new riff or part from your own first idea.
+
+Parts are written from a style sheet: a file that says what a style consists of. The program knows no genres. If there is no sheet for the style yet, read [references/style-sheets.md](references/style-sheets.md), find out how the style works and write one with `save_style_sheet`. Study real songs with `study_reference` whenever there are any. If the user named no style, make a sheet of their own writing from the song itself.
+
+Then run `suggest_directions`. It deals contrasting directions from the sheets. Each has a form, a rhythm grid, notes, a way of playing, drums and a turn. Deal again if none suits the song.
+
+Then do one of these:
+
+- Put the directions into words for this song and let the user choose.
+- Sketch each one so that the user can listen. Write 2 to 4 bars from the original file, with basis `sketch_to_choose_from`, the direction code, and the earlier sketches in `differentFrom`. Each sketch becomes its own version. Extend the one the user picks to the full length, starting from that version and with the same direction code.
+
+Deal once for a song, not once for every section. A song lives from a few cells that return. Build its other parts from the same rhythm or hand shapes, and look for contrast in register, density and length.
+
+Small changes to a part the user already has need no direction.
+
 ## Write
+
+### A part that holds together
+
+1. Drums first, then rhythm, then notes. Take the beat of the direction, decide whether the part doubles the kick or fills between, and write where the hits fall on one note. It has to be recognizable like that. Then add the notes.
+2. Think in phrases of 2 or 4 bars with two halves that differ in at least two of these: strings, single notes or chords, muted or ringing, even or syncopated.
+3. Bring the idea back and change it. Common ways: same start with another ending, twice the same and then a contrast, the same shape moved to another root, a last time that is longer or lands lower. Or keep the riff and change one layer: the octave, the accents, the touch, the drums under it. A loop of one bar is a choice for a breakdown or a drone, not a default. Eight different bars are not a riff.
+4. Build it from this song: its hand shapes, its intervals, its way of muting. If the song moves on strings 5 and 4, the new part has a reason when it leaves them.
+5. Leave space on purpose, and decide whether beat 1 is struck. An accent needs quieter hits or silence before it.
+6. If the song has drums and bass, write them with it. If not, say which beat you imagined.
+
+### Saving
 
 Stay with the key, register, tuning and techniques in the brief unless the user wants a break from them. A part is heard against what surrounds it, so compare with the bars before and after. Change instruments that depend on each other in one `replace_bars` call.
 
@@ -64,7 +95,7 @@ node scripts/guitarpro.mjs replace_bars <<'JSON'
 {
   "path": "/path/to/song.gp",
   "edits": [
-    { "track": 2, "from": 17, "bars": [":4 (0.6 2.5 2.4) r x.6 r", ":8 0.6{pm} 0.6{pm} r 0.6{pm} :2 r"] },
+    { "track": 2, "from": 17, "bars": [":4 (7.5 9.4 9.3) r x.4 r", ":8 5.5{pm} 7.4{pm} r 8.4{pm} :2 r"] },
     { "track": 4, "from": 17, "bars": [":4 \"Kick (hit)\" r \"Snare (hit)\" r", ":4 \"Kick (hit)\" r r r"] }
   ],
   "intent": {
@@ -80,8 +111,11 @@ node scripts/guitarpro.mjs replace_bars <<'JSON'
 JSON
 ```
 
-- `basis` says why the direction is settled: `request_is_concrete`, `user_chose_option` or `user_left_it_to_me`. If none is true, go back to Clarify.
+- `basis` says why the direction is settled: `request_is_concrete`, `user_chose_option`, `user_left_it_to_me` or `sketch_to_choose_from`. If none is true, go back to Clarify.
 - `expect` is the measurable core of the plan, compared with the same bars before. If it is not met, nothing is saved and you correct the notes. Measures: `snare_spacing`, `kick_rate`, and per track `hit_rate`, `silence`, `pitch`, `lowest_string`, `palm_mute`, `chords`, `hits_with_kick`. Changes: `up`, `down`, `same`.
+- `direction` (`{ "code": "...", "track": 2 }`) names the direction the part is written from. Give it for every part that came from `suggest_directions`, short or long, and add `sheet` if the sheet is not next to the song. If less than half of its bars have that rhythm, nothing is saved. With a direction, `expect` may be an empty list, so that a guess about density does not bend the rhythm.
+- `differentFrom` lists versions with other candidates for the same bars. If the new part is nearly the same, nothing is saved.
+- For 3 or more played bars the answer gives the shape of each part: how many bars differ and whether any returns. Read it before you report. "No bar ever returns" means that the motif is missing. Fix that before you report.
 
 ### Notation
 

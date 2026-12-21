@@ -49,13 +49,14 @@ const integrated = [
 
 const files = {
   'SKILL.md': (await readFile('skill/SKILL.md', 'utf8')).replace('{{NOTATION_GUIDE}}', () => NOTATION_GUIDE),
+  'references/style-sheets.md': await readFile('skill/style-sheets.md', 'utf8'),
   'NOTICE.md': [await readFile('skill/NOTICE.md', 'utf8'), ...licenses, ...integrated].join('\n'),
   LICENSE: await readFile('LICENSE', 'utf8'),
   'scripts/guitarpro.mjs': bundle.outputFiles[0].text,
 };
 
 await rm(`${PLUGIN}/${SKILL}`, { recursive: true, force: true });
-await mkdir(`${PLUGIN}/${SKILL}/scripts`, { recursive: true });
+for (const folder of ['scripts', 'references']) await mkdir(`${PLUGIN}/${SKILL}/${folder}`, { recursive: true });
 for (const [name, content] of Object.entries(files)) await writeFile(`${PLUGIN}/${SKILL}/${name}`, content);
 const manifest = '.claude-plugin/plugin.json';
 const entries = [

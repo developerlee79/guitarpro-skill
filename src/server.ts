@@ -8,7 +8,7 @@ const { version } = JSON.parse(readFileSync(new URL('../package.json', import.me
 function annotationsOf({ effect }: Operation) {
   return {
     readOnlyHint: effect === 'reads',
-    destructiveHint: effect === 'replaces a brief',
+    destructiveHint: effect === 'replaces a text',
     idempotentHint: effect !== 'adds a version',
     openWorldHint: false,
   };

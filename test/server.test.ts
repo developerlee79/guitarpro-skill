@@ -65,17 +65,20 @@ describe('tools', () => {
       'read_bars',
       'replace_bars',
       'save_song_brief',
+      'save_style_sheet',
+      'study_reference',
+      'suggest_directions',
     ]);
     for (const tool of tools) expect(tool.description!.length).toBeLessThan(2048);
     expect(client.getInstructions()!.length).toBeLessThan(2048);
   });
 
-  test('only replace_bars and save_song_brief are marked as changing files', async () => {
+  test('only commands that write are marked as changing files', async () => {
     const { tools } = await client.listTools();
     const changing = tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name);
-    expect(changing.sort()).toEqual(['replace_bars', 'save_song_brief']);
+    expect(changing.sort()).toEqual(['replace_bars', 'save_song_brief', 'save_style_sheet']);
     const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name);
-    expect(destructive).toEqual(['save_song_brief']);
+    expect(destructive.sort()).toEqual(['save_song_brief', 'save_style_sheet']);
   });
 
   test('inspect_score shows what is needed to write for each track', async () => {

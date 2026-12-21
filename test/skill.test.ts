@@ -8,7 +8,18 @@ import { buildSong } from './fixture.js';
 import { MEASURE_NAMES } from '../src/intent.js';
 import { OPERATIONS, explain } from '../src/operations.js';
 
-const COMMANDS = ['list_scores', 'inspect_score', 'analyze_song', 'save_song_brief', 'read_bars', 'replace_bars', 'compare_scores'];
+const COMMANDS = [
+  'list_scores',
+  'inspect_score',
+  'analyze_song',
+  'save_song_brief',
+  'read_bars',
+  'replace_bars',
+  'compare_scores',
+  'study_reference',
+  'save_style_sheet',
+  'suggest_directions',
+];
 const LONG_TEXT = 'A sufficiently long description of the song for the brief.';
 
 let entries: Record<string, Uint8Array>;
