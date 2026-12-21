@@ -200,6 +200,7 @@ describe('files', () => {
 
     test('into the home folder for ~', async () => {
       vi.stubEnv('HOME', folder);
+      vi.stubEnv('USERPROFILE', folder);
       expect(homedir()).toBe(folder);
       await saveSheet('~', sheet(), false);
       expect(await readdir(folder)).toEqual(['own-style.style.json']);
