@@ -44,6 +44,7 @@ In this order, as far as each is available:
 - Be concrete. "Heavy and dark" is nothing. "Root, flat 2 on the last hit of every second bar" is something.
 - Write what one guitar can do. Add "if there is a second guitar" only as an extra.
 - In `reflex` name the cliche and what to write in its place. Do not let a list deal that same cliche.
+- `songs` (needed for `suggest_forms`) are whole songs: the order of their materials as letters, one per section of the whole song with intro and ending ("A B A B C B"), and in the note what each section does, how long it is and where the song turns. Take them from real songs: `study_reference` gives the form of a part, a song with marked sections gives the order. Give forms that really differ: where the slow part comes, whether there is a chorus, whether the song starts on its main riff, how it ends. Keep them abstract hints, not copies of one song. `feel` may add one word per section, `same`, `half` or `double`, for how fast the beat feels there. If a form is also in a neighbouring sheet, say what tells the two styles apart, or leave it out.
 
 ## 5. Read it as a whole
 

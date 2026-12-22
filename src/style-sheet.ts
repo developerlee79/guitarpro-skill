@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { EditError } from './errors.js';
 import { resolvePath } from './files.js';
 import { type GridBar, readGrid } from './grid.js';
+import { normalizeOrder } from './forms.js';
 import { overlap } from './likeness.js';
 
 const ENDING = '.style.json';
@@ -32,6 +33,24 @@ export const SHEET_FIELDS = {
     .describe('Beats the part is written against, also if the song has no drums'),
   turns: z.array(text).min(4).describe('Set-ups, surprises and ways in and out'),
   reflex: text.describe('The cliche of this style and what to write in its place'),
+  songs: z
+    .array(
+      z.object({
+        order: z
+          .string()
+          .regex(/^[A-Z]( [A-Z])+$/)
+          .describe('One capital letter per section of the whole song, intro and ending included, in order. The same letter is the same material, for example "A B A B C B"'),
+        note: text,
+        feel: z
+          .string()
+          .regex(/^(same|half|double)( (same|half|double))*$/)
+          .optional()
+          .describe('Optional, one word per section: same, half or double, for how fast the beat feels against the tempo of the song, for example "same same half same"'),
+      }),
+    )
+    .min(3)
+    .optional()
+    .describe('Whole songs of the style: which material comes when, and what the sections do. From real songs where possible'),
   listen: z.array(z.string().min(3)).min(2).describe('"Band, Song", real ones only'),
   sources: z
     .array(z.string().min(10))
@@ -148,6 +167,15 @@ function checkVariety({ rhythms, drums, ...lists }: Sheet): string[] {
   const doubles = (['forms', 'pitches', 'textures', 'turns'] as const).filter(
     (part) => new Set(lists[part].map(plain)).size < lists[part].length,
   );
+  const orders = (lists.songs ?? []).map(({ order }) => normalizeOrder(order.split(' ')));
+  const feelCounts = (lists.songs ?? []).flatMap(({ order, feel }, i) =>
+    feel && feel.split(' ').length !== order.split(' ').length
+      ? [`Song ${i + 1}: feel names ${feel.split(' ').length} sections, the order ${order.split(' ').length}`]
+      : [],
+  );
+  const sameSongs = orders.flatMap((a, i) =>
+    orders.slice(i + 1).flatMap((b, j) => (a === b ? [`Songs ${i + 1} and ${i + j + 2} have the same order of materials`] : [])),
+  );
   const unequal = drums.flatMap(({ kick, snare }, i) =>
     inOneLine(readGrid(kick)).length === inOneLine(readGrid(snare)).length ? [] : [`Drums ${i + 1}: kick and snare differ in length`],
   );
@@ -161,6 +189,8 @@ function checkVariety({ rhythms, drums, ...lists }: Sheet): string[] {
     ...alike,
     ...sameDrums,
     ...doubles.map((part) => `The same entry twice in ${part}`),
+    ...sameSongs,
+    ...feelCounts,
     ...unequal,
     ...feels,
   ];
@@ -203,9 +233,14 @@ export async function loadNeighbours(sheetPath: string): Promise<Style[]> {
 }
 
 export function compareWithNeighbours(sheet: Sheet, neighbours: readonly Style[]): string[] {
-  return neighbours.flatMap(({ name, rhythms }) => {
+  const orderOf = ({ order }: { readonly order: string }) => normalizeOrder(order.split(' '));
+  return neighbours.flatMap(({ name, rhythms, songs = [] }) => {
     const shared = sheet.rhythms.flatMap((own, i) => (rhythms.some((other) => isSameRhythm(own.grid, other.grid)) ? [i + 1] : []));
-    return shared.length > 0 ? [`Rhythm ${shared.join(', ')} is also in "${name}"`] : [];
+    const sameForms = (sheet.songs ?? []).flatMap((own, i) => (songs.some((other) => orderOf(other) === orderOf(own)) ? [i + 1] : []));
+    return [
+      ...(shared.length > 0 ? [`Rhythm ${shared.join(', ')} is also in "${name}"`] : []),
+      ...(sameForms.length > 0 ? [`Song ${sameForms.join(', ')} has the same order of materials as a song in "${name}"`] : []),
+    ];
   });
 }
 
@@ -257,14 +292,11 @@ export async function loadSheets(sources: readonly string[]): Promise<Style[]> {
   return Promise.all(files.map(loadSheet));
 }
 
-export async function loadSheetOf(code: string, source: string): Promise<Style> {
+export async function loadSheetOf(code: string, source: string, field = 'intent.direction.sheet'): Promise<Style> {
   const id = code.split(':')[0]!;
   const file = (await sheetFiles(source)).find((path) => idIn(path) === id.normalize('NFC'));
   if (!file) {
-    throw new EditError(
-      'missing-sheet',
-      `There is no sheet "${id}" in ${source}. If the direction was dealt from another place, name its sheet in intent.direction.sheet.`,
-    );
+    throw new EditError('missing-sheet', `There is no sheet "${id}" in ${source}. If the code was dealt from another place, name its sheet in ${field}.`);
   }
   return loadSheet(file);
 }

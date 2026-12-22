@@ -39,7 +39,7 @@ const NEARLY = 1.1;
 
 type Feel = 'as written' | 'half speed' | 'double speed' | 'untypical';
 
-function feelOf({ tempo: [slowest, fastest] }: Style, tempo: number): Feel {
+export function feelOf({ tempo: [slowest, fastest] }: Style, tempo: number): Feel {
   const feels = [
     ['as written', tempo],
     ['half speed', tempo / 2],

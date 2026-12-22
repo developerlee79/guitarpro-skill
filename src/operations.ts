@@ -8,11 +8,14 @@ import { dealDirections, describeDirection, readCode, settingAt } from './direct
 import { EditError } from './errors.js';
 import { listScoreFiles, readScoreFile, resolvePath, saveNextVersion } from './files.js';
 import { NOTATION_GUIDE } from './guide.js';
+import { setTempos } from './tempo.js';
+import { checkForm, dealForms, describeForm, readFormCode, sheetIdOf, sheetIdOfForm } from './forms.js';
 import { describeScale } from './harmony.js';
 import { MEASURE_NAMES, checkExpectations, describeEffect, findPassage } from './intent.js';
 import { barRange } from './measure.js';
+import { PLAN_FIELDS, type PlacedSection, type SavedPlan, compareWithOrigin, copyEdits, describeGrid, describePlan, describeSection, loadPlan, originOf, savePlan } from './plan.js';
 import { studyReference } from './reference.js';
-import { replaceBars } from './replace-bars.js';
+import { type BarEdit, checkLinks, replaceBars } from './replace-bars.js';
 import { type Score, assertBarRange, findStaff, loadScore } from './score.js';
 import { SHEET_FIELDS, compareWithNeighbours, loadNeighbours, loadSheetOf, loadSheets, saveSheet } from './style-sheet.js';
 
@@ -46,6 +49,59 @@ function operation<Schema extends z.ZodObject>(
 
 async function open(file: string): Promise<Score> {
   return loadScore(await readScoreFile(file));
+}
+
+async function currentPlan(file: string, score: Score): Promise<SavedPlan> {
+  const plan = await loadPlan(file, score);
+  if (!plan) throw new EditError('invalid-plan', 'This song has no plan. Save one with save_song_plan first.');
+  if (plan.problem) throw new EditError('invalid-plan', `${plan.problem}.`);
+  return plan;
+}
+
+function describeCopy(sections: readonly PlacedSection[], target: PlacedSection): string {
+  const origin = originOf(sections, target)!;
+  const length = Math.min(origin.bars, target.bars);
+  return [
+    `${target.name}: bars ${origin.from}-${origin.from + length - 1} copied to ${target.from}-${target.from + length - 1}.`,
+    ...(target.kind === 'variation' ? [`Now change what the plan says: ${target.change}`] : []),
+    ...(target.bars > length ? [`Bars ${target.from + length}-${target.to} are still to write.`] : []),
+  ].join(' ');
+}
+
+function checkCopiedLinks(before: Uint8Array, after: Uint8Array, edits: readonly BarEdit[], allowBrokenLinks: boolean): string[] {
+  try {
+    return checkLinks(loadScore(before), loadScore(after), edits, { allowBrokenLinks, acceptsNewLinks: true });
+  } catch (error) {
+    if (!(error instanceof EditError) || error.code !== 'broken-links') throw error;
+    throw new EditError(
+      'broken-links',
+      'Notes next to the copied bars are connected to them, so the copy would cut or need a tie, slide or hammer-on. Change the original or the bar next to the copy, or ask the user whether to copy anyway with allowBrokenLinks:',
+      error.problems,
+    );
+  }
+}
+
+function touchedSections(plan: SavedPlan, edits: readonly { from: number; bars: readonly unknown[] }[]): PlacedSection[] {
+  return plan.sections.filter((section) => edits.some((edit) => edit.from <= section.to && edit.from + edit.bars.length - 1 >= section.from));
+}
+
+function describePlanned(plan: SavedPlan, sections: readonly PlacedSection[], after: Score): string[] {
+  return sections.flatMap((section) => {
+    const later = (kind: string) =>
+      section.kind === 'new' ? plan.sections.filter((s) => s.material === section.material && s.kind === kind) : [];
+    const named = (sections: readonly PlacedSection[]) => sections.map((s) => `${s.name} (section ${s.number}, bars ${s.from}-${s.to})`).join(', ');
+    const repeats = later('repeat');
+    const variations = later('variation');
+    const compared = compareWithOrigin(after, plan.sections, section);
+    return [
+      describeSection(plan.sections, section),
+      ...(compared ? [compared] : []),
+      ...(repeats.length > 0 ? [`${section.material} repeats in ${named(repeats)}. Copy them with repeat_sections once this is final.`] : []),
+      ...(variations.length > 0
+        ? [`${section.material} is varied in ${named(variations)}. Copying a variation again replaces its changes, so copy only those not changed yet, and change the others by hand.`]
+        : []),
+    ];
+  });
 }
 
 export function explain(error: unknown): string {
@@ -88,7 +144,8 @@ export const OPERATIONS: readonly Operation[] = [
         : brief.isCurrent
           ? `Saved brief (${brief.path}):\n${brief.text}`
           : `The saved brief is outdated because tracks or bars were added or removed. Update it with save_song_brief.\n${brief.text}`;
-      return `${describeScore(score)}\n\n${status}`;
+      const plan = await loadPlan(input.path, score);
+      return [describeScore(score), status, ...(plan ? [`Song plan (${plan.path}):\n${describePlan(plan)}`] : [])].join('\n\n');
     },
   }),
   operation({
@@ -129,6 +186,101 @@ export const OPERATIONS: readonly Operation[] = [
     effect: 'replaces a text',
     run: async ({ path: file, replacesExisting = false, ...brief }) =>
       `Saved ${await saveBrief(file, await open(file), brief, replacesExisting)}. Tell the user they can correct it.`,
+  }),
+  operation({
+    name: 'save_song_plan',
+    title: 'Save song plan',
+    description:
+      'Plan the form of a whole song before writing its bars: every section with its length, the material it is made of, whether it is new, a repeat or a variation, its energy, who plays and how it leads on. It is stored next to the song and shown by inspect_score. Repeats are then copied with repeat_sections, not written again.',
+    schema: z.strictObject({
+      path,
+      ...PLAN_FIELDS,
+      formSheet: z.string().min(1).optional().describe('Sheet or folder the form was dealt from. The folder of the song if omitted.'),
+      replacesExisting: z.boolean().optional().describe('Needed to change an existing plan. Keep the corrections the user made.'),
+    }),
+    effect: 'replaces a text',
+    run: async ({ path: file, replacesExisting = false, formSheet, ...plan }) => {
+      const score = await open(file);
+      const form =
+        plan.form && readFormCode([await loadSheetOf(sheetIdOfForm(plan.form), formSheet ?? dirname(resolvePath(file)), 'formSheet')], plan.form);
+      const formProblems = form ? checkForm(plan.sections.map((section) => section.material), form, plan.formDeviation) : [];
+      const saved = await savePlan(file, score, plan, replacesExisting, formProblems);
+      return [
+        `Saved ${saved}. Show it to the user. Write each new material first, then copy its repeats and variations with repeat_sections.`,
+        ...describeGrid(plan),
+        describePlan((await loadPlan(file, score))!),
+      ].join('\n');
+    },
+  }),
+  operation({
+    name: 'suggest_forms',
+    title: 'Suggest forms',
+    description:
+      'Deal a few whole-song forms from style sheets: which material comes when and what the sections do. They are drawn at random, so every call gives others. Use it before save_song_plan, because without it every song gets the same form.',
+    schema: z.object({
+      path,
+      sheets: z
+        .array(z.string().min(1))
+        .min(1)
+        .max(8)
+        .optional()
+        .describe('Style sheets (.style.json) or folders with sheets. The folder of the song if omitted.'),
+      count: z.number().int().min(2).max(4).optional().describe('How many forms. 3 if omitted.'),
+    }),
+    effect: 'reads',
+    run: async ({ path: file, sheets, count = 3 }) => {
+      const score = await open(file);
+      const styles = await loadSheets(sheets ?? [dirname(resolvePath(file))]);
+      return [
+        `Give the code of the chosen form as "form" in save_song_plan. Letters are materials; name them as you like in the plan.`,
+        ...dealForms(styles, count, settingAt(score, 1).tempo).map((form) => `\n${describeForm(form, score.masterBars.length, settingAt(score, 1).tempo)}`),
+      ].join('\n');
+    },
+  }),
+  operation({
+    name: 'repeat_sections',
+    title: 'Repeat sections',
+    description:
+      'Copy the bars of repeats and variations from the section where their material first appears, on every tab and drum track, and save the result as a new version. Run it once the new material is written. Then change in each variation what the plan says.',
+    schema: z.object({
+      path,
+      sections: z.array(number).min(1).describe('Section numbers from the song plan'),
+      allowBrokenLinks: z
+        .boolean()
+        .optional()
+        .describe('Save even if a tie, slide or hammer-on into a neighbouring bar is cut. Ask the user first.'),
+    }),
+    effect: 'adds a version',
+    run: async ({ path: file, sections: numbers, allowBrokenLinks = false }) => {
+      const source = await readScoreFile(file);
+      const score = loadScore(source);
+      const plan = await currentPlan(file, score);
+      const twice = [...new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i))];
+      if (twice.length > 0) throw new EditError('invalid-target', `Name each section once. Given twice: ${twice.join(', ')}.`);
+      const targets = numbers.map((n) => {
+        const section = plan.sections[n - 1];
+        if (!section) throw new EditError('invalid-target', `There is no section ${n}. The plan has sections 1-${plan.sections.length}.`);
+        return section;
+      });
+      const copied = targets.reduce(
+        ({ bytes, untied, edits }, target) => {
+          const copy = copyEdits(loadScore(bytes), plan.sections, [target]);
+          return {
+            bytes: replaceBars(bytes, copy.edits, { allowBrokenLinks: true }).bytes,
+            untied: [...untied, ...copy.untied],
+            edits: [...edits, ...copy.edits],
+          };
+        },
+        { bytes: source, untied: [] as string[], edits: [] as BarEdit[] },
+      );
+      const linkChanges = checkCopiedLinks(source, copied.bytes, copied.edits, allowBrokenLinks);
+      return [
+        `Saved ${await saveNextVersion(file, copied.bytes)}`,
+        ...targets.map((target) => describeCopy(plan.sections, target)),
+        ...copied.untied,
+        ...(linkChanges.length > 0 ? ['Connections that changed:', ...linkChanges] : []),
+      ].join('\n');
+    },
   }),
   operation({
     name: 'read_bars',
@@ -217,10 +369,16 @@ export const OPERATIONS: readonly Operation[] = [
       assertBarRange(findStaff(score, 1), bar, bar);
       const masterBar = score.masterBars[bar - 1]!;
       const setting = settingAt(score, bar);
-      const styles = await loadSheets(sheets ?? [dirname(resolvePath(file))]);
+      const loaded = await loadSheets(sheets ?? [dirname(resolvePath(file))]);
+      const plan = sheets ? undefined : await loadPlan(file, score);
+      const formSheet = plan?.form && sheetIdOf(plan.form);
+      const ofForm = loaded.filter((style) => style.id.normalize('NFC') === formSheet);
+      const styles = ofForm.length > 0 ? ofForm : loaded;
       const directions = dealDirections(styles, count, setting);
       return [
         `Bar ${bar}: ${setting.tempo} BPM, ${masterBar.timeSignatureNumerator}/${masterBar.timeSignatureDenominator}. Harmony of the song: ${describeScale(score, barRange(1, score.masterBars.length))}`,
+        ...(ofForm.length > 0 ? [`Dealt from ${basename(ofForm[0]!.path)}, the sheet of the song form ${plan!.form}. Name sheets to deal from others.`] : []),
+        ...(formSheet && ofForm.length === 0 ? [`The song form ${plan!.form} comes from a sheet that is not among these. Name it in "sheets" to deal from it.`] : []),
         ...(styles.length > count ? [`Dealt from ${styles.length} sheets: ${styles.map(({ path: sheet }) => basename(sheet)).join(', ')}. Name single files in "sheets" for particular styles.`] : []),
         'These are starting points, not finished parts. Fit them to the hand shapes, range and key of this song.',
         ...directions.map((direction) => `\n${describeDirection(direction, setting)}`),
@@ -300,6 +458,16 @@ export const OPERATIONS: readonly Operation[] = [
             : 'There is no brief of this song. Study it with analyze_song and read_bars, save what you learned with save_song_brief, then edit.',
         );
       }
+      const plan = await loadPlan(file, before);
+      const planned = plan && !plan.problem ? touchedSections(plan, edits) : [];
+      const repeated = planned.filter((section) => section.kind === 'repeat');
+      if (repeated.length > 0) {
+        throw new EditError(
+          'repeated-section',
+          'These bars repeat earlier ones in the song plan. Edit the original and copy it again with repeat_sections, or make the section a variation in the plan:',
+          repeated.map((section) => describeSection(plan!.sections, section).split('\n')[0]!),
+        );
+      }
       const { bytes, linkChanges } = replaceBars(source, edits, { allowBrokenLinks });
       const after = loadScore(bytes);
       const passage = findPassage(before, after, edits);
@@ -315,8 +483,34 @@ export const OPERATIONS: readonly Operation[] = [
         describeEffect(passage),
         ...describeShapes(passage),
         ...(linkChanges.length > 0 ? ['Connections that changed:', ...linkChanges] : []),
+        ...(planned.length > 0 ? ['In the song plan:', ...describePlanned(plan!, planned, after)] : []),
+        ...(plan?.problem ? [`${plan.problem}.`] : []),
       ];
       return [`Saved ${await saveNextVersion(file, bytes)}`, ...summary].join('\n');
+    },
+  }),
+  operation({
+    name: 'set_tempo',
+    title: 'Set tempo',
+    description:
+      'Set the tempo in BPM at the start of bars and save the result as a new version. The tempo of bar 1 lasts until the next change; other tempo changes stay as they are. Change a tempo the user chose, in a written or an empty song, only when they ask for it.',
+    schema: z.object({
+      path,
+      tempos: z
+        .array(z.object({ bar: number.describe('Bar where the tempo starts'), bpm: z.number().int().positive().max(1000).describe('Quarter notes per minute') }))
+        .min(1),
+    }),
+    effect: 'adds a version',
+    run: async ({ path: file, tempos }) => {
+      const bytes = setTempos(await readScoreFile(file), tempos);
+      const after = loadScore(bytes);
+      const tempoLine = describeScore(after).split('\n').find((line) => line.startsWith('Tempo by bar'))!;
+      const brief = await loadBrief(file, after);
+      return [
+        `Saved ${await saveNextVersion(file, bytes)}`,
+        tempoLine,
+        ...(brief ? [`The brief still describes the old tempo. Correct its tempo and groove part with save_song_brief and replacesExisting.`] : []),
+      ].join('\n');
     },
   }),
   operation({

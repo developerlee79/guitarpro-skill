@@ -11,6 +11,9 @@ export type EditErrorCode =
   | 'invalid-sheet'
   | 'missing-sheet'
   | 'existing-sheet'
+  | 'invalid-plan'
+  | 'existing-plan'
+  | 'repeated-section'
   | 'verification-failed';
 
 export class EditError extends Error {
