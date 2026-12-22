@@ -67,6 +67,8 @@ Claude cannot read Guitar Pro files by itself. The skill brings a program that t
 
 For new parts there is a step before writing. Left alone, a language model writes nearly the same riff for every song. The program therefore deals a few directions from a style sheet, drawn at random, and Claude sketches or describes them for you to choose from. A sketch that does not have the rhythm of its direction, or that is nearly the same as another one, is refused.
 
+For a whole song Claude first saves a plan (`song.plan.json`) of its sections and what returns. The plan follows a form dealt at random from the style sheet, because left alone Claude gives every song nearly the same form. The program checks the plan, copies repeats instead of letting Claude write them again, and reports how much of each variation still matches its original.
+
 Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is overwritten.
 
 | Command | Purpose |
@@ -74,11 +76,15 @@ Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is ove
 | `inspect_score` | Tempo, key, sections, tracks, tunings and drum sounds |
 | `analyze_song` | Measured facts for each section and instrument |
 | `save_song_brief` | Store the understanding of the song next to it |
+| `suggest_forms` | Contrasting whole-song forms from style sheets |
+| `save_song_plan` | Plan the sections of a song: length, material, repeat or variation, energy, who plays, transitions |
+| `repeat_sections` | Copy repeats and variations from where their material first appears |
 | `read_bars` | Exact notes of any tracks and bars, or the whole song |
 | `study_reference` | How a real part is built: form, accents, steps, shapes, techniques, beats |
 | `save_style_sheet` | Describe a style in a file, checked for variety |
 | `suggest_directions` | Contrasting directions for a new part from style sheets |
 | `replace_bars` | Replace bars on one or more tracks, check the intended effect and save a new version |
+| `set_tempo` | Set the tempo at the start of bars |
 | `compare_scores` | Bars that differ between two versions |
 | `list_scores` | Guitar Pro files and saved versions in a folder |
 
@@ -93,7 +99,7 @@ The program checks that the entries really differ, combines them at random and h
 ## Limits
 
 - Editing needs a Guitar Pro 7 or 8 file (`.gp`). Older formats can be read. Save them as `.gp` in Guitar Pro to edit them.
-- Tracks and bars cannot be added yet. Tempo, time signatures, sections and lyrics cannot be changed yet.
+- Tracks and bars cannot be added yet. Time signatures, sections and lyrics cannot be changed yet. The tempo can be set, except in songs synchronised with an audio recording.
 - Only tabs and drums can be edited, not tracks without strings.
 - The measurements say what the notes do, not whether they sound good. Claude cannot hear the result. You can.
 - In a skill, Claude is told to use only this program, but nothing can force it to. The MCP server is stricter in clients without shell or file tools, because there it offers the only way to a file.

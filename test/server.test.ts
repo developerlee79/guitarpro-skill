@@ -63,11 +63,15 @@ describe('tools', () => {
       'inspect_score',
       'list_scores',
       'read_bars',
+      'repeat_sections',
       'replace_bars',
       'save_song_brief',
+      'save_song_plan',
       'save_style_sheet',
+      'set_tempo',
       'study_reference',
       'suggest_directions',
+      'suggest_forms',
     ]);
     for (const tool of tools) expect(tool.description!.length).toBeLessThan(2048);
     expect(client.getInstructions()!.length).toBeLessThan(2048);
@@ -76,9 +80,9 @@ describe('tools', () => {
   test('only commands that write are marked as changing files', async () => {
     const { tools } = await client.listTools();
     const changing = tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name);
-    expect(changing.sort()).toEqual(['replace_bars', 'save_song_brief', 'save_style_sheet']);
+    expect(changing.sort()).toEqual(['repeat_sections', 'replace_bars', 'save_song_brief', 'save_song_plan', 'save_style_sheet', 'set_tempo']);
     const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name);
-    expect(destructive.sort()).toEqual(['save_song_brief', 'save_style_sheet']);
+    expect(destructive.sort()).toEqual(['save_song_brief', 'save_song_plan', 'save_style_sheet']);
   });
 
   test('inspect_score shows what is needed to write for each track', async () => {

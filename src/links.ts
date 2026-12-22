@@ -29,6 +29,7 @@ function notes(bar: Bar): { note: Note; position: string }[] {
 export interface LinkChange {
   readonly isLoss: boolean;
   readonly text: string;
+  readonly isBefore?: boolean;
 }
 
 export function findLinkChanges(before: Bar | undefined, after: Bar | undefined): LinkChange[] {

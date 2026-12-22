@@ -18,6 +18,7 @@ export interface BarEdit {
 
 export interface ReplaceOptions {
   readonly allowBrokenLinks?: boolean;
+  readonly acceptsNewLinks?: boolean;
 }
 
 export interface ReplaceResult {
@@ -44,16 +45,22 @@ export function replaceBars(
 
   const after = loadScore(result);
   verifyReplacedBars(after, edits, donors);
+  return { bytes: result, linkChanges: checkLinks(before, after, requested, options) };
+}
+
+export function checkLinks(before: Score, after: Score, requested: readonly BarEdit[], options: ReplaceOptions = {}): string[] {
+  const edits = joinAdjacent(requested);
   const changes = edits.flatMap((edit) => findEdgeChanges(before, after, edit, edits));
-  if (changes.length > 0 && !options.allowBrokenLinks) {
-    const losses = changes.filter((change) => change.isLoss);
+  const losses = changes.filter((change) => change.isLoss);
+  const refused = options.acceptsNewLinks ? changes.filter((change) => change.isLoss || !change.isBefore) : changes;
+  if (refused.length > 0 && !options.allowBrokenLinks) {
     throw new EditError(
       'broken-links',
       'Notes next to the replaced bars are connected to them. Keep the connection or include those bars in the edit:',
       describe(losses.length > 0 ? losses : changes),
     );
   }
-  return { bytes: result, linkChanges: describe(changes) };
+  return describe(changes);
 }
 
 function describe(changes: readonly LinkChange[]): string[] {
@@ -230,6 +237,11 @@ function findEdgeChanges(before: Score, after: Score, edit: BarEdit, edits: read
   const reach = Array.from({ length: LINK_REACH }, (_, i) => i);
   return [...reach.map((i) => start - LINK_REACH + i), ...reach.map((i) => end + i)]
     .filter((index) => !replaced.has(index))
-    .flatMap((index) => findLinkChanges(staffBefore.bars[index], staffAfter.bars[index]))
-    .map(({ isLoss, text }) => ({ isLoss, text: `Track ${edit.track}, ${text}` }));
+    .flatMap((index) =>
+      findLinkChanges(staffBefore.bars[index], staffAfter.bars[index]).map(({ isLoss, text }) => ({
+        isLoss,
+        text: `Track ${edit.track}, ${text}`,
+        isBefore: index < start,
+      })),
+    );
 }

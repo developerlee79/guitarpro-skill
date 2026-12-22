@@ -25,10 +25,14 @@ The path of the program is relative to the folder of this file.
 | `analyze_song` | `from`, `to` (optional) |
 | `read_bars` | `tracks`, `from`, `to` (optional) |
 | `save_song_brief` | `form`, `feel`, `roles`, `harmony`, `style`, `replacesExisting` (optional) |
+| `suggest_forms` | `sheets`, `count` (optional) |
+| `save_song_plan` | `sections`, `form`, `formSheet`, `formDeviation`, `exceptions` and `replacesExisting` (optional) |
+| `repeat_sections` | `sections`, `allowBrokenLinks` (optional, only after the user agrees) |
 | `study_reference` | `track`, `from`, `to` (optional) |
 | `save_style_sheet` | `folder` and the fields of the sheet instead of `path` |
 | `suggest_directions` | `sheets`, `bar`, `count` (optional) |
 | `replace_bars` | `edits`, `intent`, `allowBrokenLinks` (optional, only after the user agrees) |
+| `set_tempo` | `tempos` |
 | `compare_scores` | `before` and `after` instead of `path` |
 | `list_scores` | `folder` instead of `path` |
 
@@ -42,7 +46,7 @@ Attached files are often in a read-only folder. Copy the song to a folder you ca
 
 `replace_bars` never overwrites a song. It saves `song-v2.gp`, `song-v3.gp` and so on. Give the user the newest version to download after every edit. To undo, continue from an earlier version.
 
-The brief is stored as `song.brief.md` next to the song, style sheets as `.style.json`. If the user attaches some, put them next to the copy of the song before you start. When a conversation ends with changes, offer them as well, so that the next one can start with them.
+The brief is stored as `song.brief.md` next to the song, the plan as `song.plan.json`, style sheets as `.style.json`. If the user attaches some, put them next to the copy of the song before you start. When a conversation ends with changes, offer them as well, so that the next one can start with them.
 
 ## Understand
 
@@ -74,6 +78,26 @@ Then do one of these:
 Deal once for a song, not once for every section. A song lives from a few cells that return. Build its other parts from the same rhythm or hand shapes, and look for contrast in register, density and length.
 
 Small changes to a part the user already has need no direction.
+
+## Plan the song
+
+Before you write a whole song or more than one section, save a plan with `save_song_plan` and show it to the user. A song is a few materials that come back, not a row of new riffs. Most songs bring their main parts back several times, and the bars inside a part repeat with small changes.
+
+Your first form is nearly the same for every song: a short intro, then verse and chorus in blocks of 4 and 8 bars. So deal forms with `suggest_forms` first and plan from one of them, the way parts are written from directions. Give its code as `form`. The form is a hint for the order of materials: an intro, an ending or a pickup of its own may be added at the very start or end; any other departure is refused unless you say why in `formDeviation`. `suggest_directions` then deals from the sheet of the form. Offer the forms to the user. If the user left the choice to you, take the first one dealt unless it contradicts the song, because your own pick is the same form every time.
+
+Each form says whether the song's tempo fits the style, also at half or double speed. Only if it does not fit, and the user has not chosen the tempo, set one in the style's range with `set_tempo` before you write; otherwise ask first. A feel of `half` or `double` is a hint for drums and rhythm at the same tempo, not a tempo change, unless the style really changes speed there. If the sheet lists no songs yet, find out how songs of the style are built and add them (see [references/style-sheets.md](references/style-sheets.md)).
+
+- Give every section its length, its material and whether it is new, a repeat or a variation. The lengths add up to the song. Many sections are 4, 8 or 16 bars long. Unless the style asks for a strict grid, break it somewhere: a pickup bar, a phrase stretched at its end, a part cut short.
+- A variation keeps most of its material and changes something planned: the last bar or the last time through, one layer such as the octave, the touch or the drums under it, or its length.
+- Plan the energy of each section, who plays and who rests, and how each one leads into the next: a fill or a stop in its last bar, a crash on beat 1 of the next one, an instrument that drops out or comes in. Plan the ending as well.
+
+Then write in this order:
+
+1. Write each new material where it first appears, from a direction as above.
+2. Copy its repeats and variations with `repeat_sections`. Repeats are not written by hand, and editing one is refused. A variation shorter than its original gets the first bars of it; a longer one gets all of them and the rest is yours to write. A pickup bar at the start of the song needs a section of its own, because a repeat starts on a full bar.
+3. Change each variation as the plan says. `replace_bars` then answers with the plan of the section and how many bars of each track still match the original. If you change an original later, copy its repeats again.
+
+Before each section, read its line in the plan and the bars before it. The plan is what the song is about, so the answer of every edit in a planned section repeats it.
 
 ## Write
 

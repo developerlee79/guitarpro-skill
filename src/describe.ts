@@ -74,7 +74,7 @@ function describeStaff(staff: Staff): string {
   return `${instrumentOf(staff)}, strings 1-${staff.tuning.length}: ${strings}${capo}`;
 }
 
-function hasNotes(bar: Bar): boolean {
+export function hasNotes(bar: Bar): boolean {
   return repeatsPrevious(bar) || bar.voices.some((voice) => voice.beats.some((beat) => beat.notes.length > 0));
 }
 
