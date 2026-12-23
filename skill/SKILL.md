@@ -97,6 +97,8 @@ Then write in this order:
 2. Copy its repeats and variations with `repeat_sections`. Repeats are not written by hand, and editing one is refused. A variation shorter than its original gets the first bars of it; a longer one gets all of them and the rest is yours to write. A pickup bar at the start of the song needs a section of its own, because a repeat starts on a full bar.
 3. Change each variation as the plan says. `replace_bars` then answers with the plan of the section and how many bars of each track still match the original. If you change an original later, copy its repeats again.
 
+`inspect_score`, `replace_bars` and `repeat_sections` also measure the written sections against the plan: what each one plays, where the hits per second move against the planned energy, and what changes at each section start, next to the transition you planned. It is advice, not a refusal. Hits per second are not energy, so keep a section whose weight comes from a slower pulse or a lower register. When a section start shows no measured change, check that the planned transition is in the notes. A section without a struck note is left out, even if its silence is planned, and so are the section starts on both sides of it.
+
 Before each section, read its line in the plan and the bars before it. The plan is what the song is about, so the answer of every edit in a planned section repeats it.
 
 ## Write
