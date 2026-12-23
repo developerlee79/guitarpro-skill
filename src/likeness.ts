@@ -5,6 +5,7 @@ import type { Staff } from './score.js';
 
 const FOLLOWS_GRID = 0.6;
 export const RETURNS = 0.5;
+const HITS_TO_TRANSPOSE = 4;
 const WHOLE_TICKS = 3840;
 
 interface PlayedNote {
@@ -108,13 +109,19 @@ function follows({ rhythm, strokes }: RiffBar, pattern: ReadonlySet<number>): bo
   return [rhythm, strokes].some((own) => overlap(own, pattern) >= FOLLOWS_GRID);
 }
 
+function likenessOfBars(a: RiffBar, b: RiffBar): number {
+  return Math.min(a.rhythm.size, b.rhythm.size) >= HITS_TO_TRANSPOSE
+    ? likenessInAnyKey([a.played], [b.played])
+    : overlap(notesOf(a.played), notesOf(b.played));
+}
+
 export function describeShape(staff: Staff, bars: Bars): string | undefined {
   const played = riffBars(staff, bars);
   if (played.length < 3) return undefined;
   const sounds = played.map((bar) => notesOf(bar.played));
   const different = (bars: readonly ReadonlySet<unknown>[]) => new Set(bars.map((bar) => [...bar].toSorted().join(' '))).size;
   const notes = different(sounds);
-  const returns = sounds.some((bar, i) => sounds.slice(i + 1).some((later) => overlap(bar, later) >= RETURNS));
+  const returns = played.some((bar, i) => played.slice(i + 1).some((later) => likenessOfBars(bar, later) >= RETURNS));
   const verdict = notes === 1 ? ', one bar over and over' : returns ? '' : ', no bar ever returns, not even changed';
   return `${played.length} bars played, ${notes} of them different, ${different(played.map((bar) => bar.rhythm))} rhythms${verdict}`;
 }

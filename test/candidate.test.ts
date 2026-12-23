@@ -448,6 +448,54 @@ describe('the shape of a new part', () => {
     expect(lines[0]).not.toMatch(NEVER_RETURNS);
   });
 
+  test('a bar that comes back in another key has returned and still counts as different', async () => {
+    const fiveFretsUp = ':8 10.6 10.6 13.6 10.6 15.6 13.6 10.6 10.6';
+    const lines = shape(await edit([{ track: GUITAR, from: 1, bars: [THEME, OTHERS[0], fiveFretsUp, OTHERS[1]] }]));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toMatch(NEVER_RETURNS);
+    expect(lines[0]).toContain('4 bars played, 4 of them different');
+  });
+
+  test('a bar that comes back in another key with another ending has returned', async () => {
+    const fiveFretsUpOtherEnding = ':8 10.6 10.6 13.6 10.6 15.6 13.6 10.6 17.6';
+    const lines = shape(await edit([{ track: GUITAR, from: 1, bars: [THEME, OTHERS[0], fiveFretsUpOtherEnding, OTHERS[1]] }]));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toMatch(NEVER_RETURNS);
+  });
+
+  test('a bar whose notes each move by another interval has not returned', async () => {
+    const unevenlyMoved = ':8 6.6 7.6 11.6 9.6 16.6 15.6 13.6 14.6';
+    expect(await edit([{ track: GUITAR, from: 1, bars: [THEME, OTHERS[0], unevenlyMoved, OTHERS[1]] }])).toMatch(NEVER_RETURNS);
+  });
+
+  test('the same pitches in another rhythm have not returned', async () => {
+    const oneEighthLater = ':8 r 5.6 5.6 8.6 5.6 10.6 8.6 5.6';
+    expect(await edit([{ track: GUITAR, from: 1, bars: [THEME, OTHERS[0], oneEighthLater, OTHERS[1]] }])).toMatch(NEVER_RETURNS);
+  });
+
+  const SPARSE = [':4 5.6 7.6 9.6 r', ':4 8.6 10.6 3.6 r', ':4 1.6 11.6 13.6 r'];
+
+  test('whole notes on other frets have not returned', async () => {
+    expect(await edit([{ track: GUITAR, from: 1, bars: ['5.6.1', '8.6.1', '3.6.1', '10.6.1'] }])).toMatch(NEVER_RETURNS);
+  });
+
+  test('bars of three hits on other pitches have not returned', async () => {
+    expect(await edit([{ track: GUITAR, from: 1, bars: SPARSE }])).toMatch(NEVER_RETURNS);
+  });
+
+  test('a bar of three hits that comes back at the same pitches has returned', async () => {
+    const lines = shape(await edit([{ track: GUITAR, from: 1, bars: [SPARSE[0], SPARSE[1], SPARSE[0], SPARSE[2]] }]));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toMatch(NEVER_RETURNS);
+  });
+
+  test('a bar of four hits that comes back in another key has returned', async () => {
+    const [fourHits, twoFretsUp] = [':4 5.6 6.6 8.6 12.6', ':4 7.6 8.6 10.6 14.6'];
+    const lines = shape(await edit([{ track: GUITAR, from: 1, bars: [fourHits, OTHERS[0], twoFretsUp, OTHERS[1]] }]));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toMatch(NEVER_RETURNS);
+  });
+
   test('is described for guitar and bass, not for drums', async () => {
     const [kicks, kick] = [':4 "Kick (hit)" "Kick (hit)" "Kick (hit)" r', '"Kick (hit)".2 r.2'];
     const edits = [
