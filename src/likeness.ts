@@ -97,12 +97,17 @@ export function compareRiffs(a: Staff, aBars: Bars, b: Staff, bBars: Bars): Like
   };
 }
 
-export function shareOnGrid(staff: Staff, bars: Bars, gridAt: (bar: number) => string): number | undefined {
+export interface OnGrid {
+  readonly following: number;
+  readonly compared: number;
+}
+
+export function countOnGrid(staff: Staff, bars: Bars, gridAt: (bar: number) => string): OnGrid {
   const compared = riffBars(staff, bars).flatMap((bar) => {
     const patterns = readGrid(gridAt(bar.bar)).filter(({ length }) => length === bar.length);
     return patterns.length > 0 ? [patterns.some(({ hits: ticks }) => follows(bar, new Set(ticks)))] : [];
   });
-  return compared.length > 0 ? compared.filter(Boolean).length / compared.length : undefined;
+  return { following: compared.filter(Boolean).length, compared: compared.length };
 }
 
 function follows({ rhythm, strokes }: RiffBar, pattern: ReadonlySet<number>): boolean {

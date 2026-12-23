@@ -87,6 +87,7 @@ describe('following a direction', () => {
     const header = lines.indexOf(HEADER);
     return header < 0 ? '' : (lines[header + 1] ?? '');
   };
+  const leftOut = (bars: number) => (bars > 0 ? `, ${bars} left out for having no new hit or another length than the rhythm` : '');
 
   describe('in a 4/4 song', () => {
     const { code } = SYNCOPATED;
@@ -104,13 +105,16 @@ describe('following a direction', () => {
     });
 
     test.each([
-      ['no bar follows it', [WHOLE[0]], 0],
-      ['less than half of the bars follow it', [right, WHOLE[0], WHOLE[1]], 33],
-      ['silent bars hide that most others do not', [right, 'r.1', WHOLE[0], 'r.1', WHOLE[1]], 33],
-    ])('a part is saved and reported with the grid when %s', async (_, part, share) => {
+      ['no bar follows it', [WHOLE[0]], 0, 1, 0],
+      ['less than half of the bars follow it', [right, WHOLE[0], WHOLE[1]], 1, 3, 0],
+      ['silent bars hide that most others do not', [right, 'r.1', WHOLE[0], 'r.1', WHOLE[1]], 1, 3, 2],
+      ['every bar follows it', [right, right, right], 3, 3, 0],
+      ['one bar among played ones is silent', [right, WHOLE[0], WHOLE[1], 'r.1'], 1, 3, 1],
+      ['one bar is played next to three silent ones', [right, 'r.1', 'r.1', 'r.1'], 1, 1, 3],
+    ])('a part is saved and reported with the grid when %s', async (_, part, followed, compared, silent) => {
       const answer = await edit([{ track: GUITAR, from: 1, bars: part }], { direction: { code, track: GUITAR } });
       expect(await saved()).toEqual(['song-v2.gp', 'song.gp']);
-      expect(count(answer)).toBe(`${code}: ${share}% of the bars of 1. Guitar follow the rhythm ${grid}`);
+      expect(count(answer)).toBe(`${code}: ${followed} of the ${compared} compared bars of 1. Guitar follow the rhythm ${grid}${leftOut(silent)}`);
     });
 
     test('bars sent along unchanged are not counted', async () => {
@@ -133,11 +137,14 @@ describe('following a direction', () => {
       expect(await refusal(attempt)).toMatch(/track 2|Bass/);
     });
 
-    test('a song with other bar lengths is saved without a comparison', async () => {
+    test('bars of another length than the rhythm are left out of the count', async () => {
       await writeSong('3 4');
       const answer = await edit([{ track: GUITAR, from: 1, bars: ['5.6.2 5.6.4'] }], { direction: { code, track: GUITAR } });
-      expect(answer).toMatch(/not (\w+ )?compared/i);
+      const line = count(answer);
       expect(await saved()).toHaveLength(2);
+      expect(line.startsWith(`${code}: 0 of the 0 compared bars of 1. Guitar follow the rhythm `)).toBe(true);
+      expect(line.endsWith(leftOut(1))).toBe(true);
+      expect(answer).not.toMatch(/not (\w+ )?compared/i);
     });
   });
 
@@ -148,9 +155,9 @@ describe('following a direction', () => {
     await writeSong(signature);
     const missed = await edit([{ track: GUITAR, from: 1, bars: [wrong] }], { direction });
     expect(await saved()).toHaveLength(2);
-    expect(count(missed)).toBe(`${direction.code}: 0% of the bars of 1. Guitar follow the rhythm ${grid}`);
+    expect(count(missed)).toBe(`${direction.code}: 0 of the 1 compared bars of 1. Guitar follow the rhythm ${grid}`);
     const followed = await edit([{ track: GUITAR, from: 1, bars: [written(grid)] }], { direction });
-    expect(count(followed)).toBe(`${direction.code}: 100% of the bars of 1. Guitar follow the rhythm ${grid}`);
+    expect(count(followed)).toBe(`${direction.code}: 1 of the 1 compared bars of 1. Guitar follow the rhythm ${grid}`);
   });
 
   test('any bar of a longer rhythm counts', async () => {
@@ -219,7 +226,7 @@ describe('following a direction', () => {
       const converted = rhythmOfDirection(readCode([OWN], direction.code), { tempo, barLength: 3840 });
       const answer = await edit([{ track: GUITAR, from: 1, bars: [written(bar)] }], { direction });
       expect(await saved()).toHaveLength(2);
-      expect(count(answer)).toBe(`${direction.code}: 0% of the bars of 1. Guitar follow the rhythm ${converted}`);
+      expect(count(answer)).toBe(`${direction.code}: 0 of the 1 compared bars of 1. Guitar follow the rhythm ${converted}`);
     });
 
     test('a part as written is saved when no speed fits', async () => {
@@ -251,7 +258,7 @@ describe('following a direction', () => {
       const bars = Array(3).fill(written('X.x. ..x. X... ...x'));
       const answer = await edit([{ track: GUITAR, from: 4, bars }], { direction: SYNCOPATED });
       expect(await saved()).toHaveLength(2);
-      expect(count(answer)).toContain(`${SYNCOPATED.code}: 33% of the bars of 1. Guitar follow the rhythm `);
+      expect(count(answer)).toContain(`${SYNCOPATED.code}: 1 of the 3 compared bars of 1. Guitar follow the rhythm `);
     });
 
     test('a report across a tempo change shows every grid with its bars', async () => {
@@ -261,7 +268,7 @@ describe('following a direction', () => {
       const line = count(answer);
       const direction = readCode([OWN], SYNCOPATED.code);
       expect(await saved()).toHaveLength(2);
-      expect(line).toContain(`${SYNCOPATED.code}: 0% of the bars of 1. Guitar follow the rhythm `);
+      expect(line).toContain(`${SYNCOPATED.code}: 0 of the 4 compared bars of 1. Guitar follow the rhythm `);
       for (const [tempo, range] of [[120, '3-4'], [240, '5-6']] as const) {
         expect(line).toContain(rhythmOfDirection(direction, { tempo, barLength: 3840 }));
         expect(line).toContain(range);
@@ -283,7 +290,7 @@ describe('following a direction', () => {
     test('held notes that fit neither way are saved and reported', async () => {
       const answer = await edit([{ track: GUITAR, from: 1, bars: ['5.6.1{tp 3}'] }], { direction: QUARTERS });
       expect(await saved()).toHaveLength(2);
-      expect(count(answer)).toBe(`${QUARTERS.code}: 0% of the bars of 1. Guitar follow the rhythm ${OWN.rhythms[5]!.grid}`);
+      expect(count(answer)).toBe(`${QUARTERS.code}: 0 of the 1 compared bars of 1. Guitar follow the rhythm ${OWN.rhythms[5]!.grid}`);
     });
   });
 
