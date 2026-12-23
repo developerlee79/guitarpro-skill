@@ -178,9 +178,11 @@ function check(passage: Passage, expectation: Expectation): { isMet: boolean; te
   const name = `${measure}${part} in bars ${listBars(bars)}`;
   const text = `${name}: expected ${change}, ${show(old)} before, ${show(now)} after`;
   if (old === undefined || now === undefined) {
-    return old === now
-      ? { isMet: change === 'same', text }
-      : { isMet: false, text: `${text}. Use hit_rate, silence or kick_rate when something starts or stops` };
+    const advice =
+      old === now
+        ? 'Leave this expectation out or use another measure'
+        : 'Use hit_rate, silence or kick_rate when something starts or stops';
+    return { isMet: false, text: `${text}. ${advice}` };
   }
   const difference = now - old;
   const actual = Math.abs(difference) <= tolerance(old) ? 'same' : difference > 0 ? 'up' : 'down';

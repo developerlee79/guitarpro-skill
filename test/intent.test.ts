@@ -1,6 +1,10 @@
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { checkExpectations, describeEffect, findPassage } from '../src/intent.js';
 import { replaceBars } from '../src/replace-bars.js';
+import { OPERATIONS } from '../src/operations.js';
 import { loadScore } from '../src/score.js';
 import { exportNotation } from './fixture.js';
 
@@ -33,6 +37,48 @@ describe('expectations', () => {
   test.each(['up', 'down'] as const)('"%s" is not met when there is nothing left to compare', (change) => {
     const found = passage(`${DRUMS} ${BACKBEAT} | ${BACKBEAT}`, 1, [':4 "Kick (hit)" r "Kick (hit)" r']);
     expect(() => checkExpectations(found, [{ measure: 'snare_spacing', change }])).toThrow('Use hit_rate, silence or kick_rate');
+  });
+
+  const NOTHING = /nothing to measure before, nothing to measure after.*Leave this expectation out or use another measure$/m;
+  const KICKS = ':4 "Kick (hit)" r "Kick (hit)" r';
+
+  test.each(['same', 'up', 'down'] as const)('"%s" is not met for the kick in a song without drums', (change) => {
+    const found = passage(`${GUITAR} 0.6.1 | 0.6.1`, 1, [':2 0.6 0.6']);
+    expect(() => checkExpectations(found, [{ measure: 'hits_with_kick', track: 1, change }])).toThrow(NOTHING);
+  });
+
+  test.each(['same', 'up', 'down'] as const)('"%s" is not met for the snare in drums without a snare', (change) => {
+    const found = passage(`${DRUMS} ${KICKS} | ${KICKS}`, 1, [':2 "Kick (hit)" "Kick (hit)"']);
+    expect(() => checkExpectations(found, [{ measure: 'snare_spacing', change }])).toThrow(NOTHING);
+  });
+
+  test('a first snare keeps the advice for something that starts', () => {
+    const found = passage(`${DRUMS} ${KICKS} | ${KICKS} | ${BACKBEAT}`, 1, [BACKBEAT]);
+    const attempt = () => checkExpectations(found, [{ measure: 'snare_spacing', change: 'same' }]);
+    expect(attempt).toThrow(/Use hit_rate, silence or kick_rate when something starts or stops$/m);
+    expect(attempt).not.toThrow('Leave this expectation out');
+  });
+
+  test('replace_bars saves nothing when there is nothing to measure', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'guitarpro-intent-'));
+    const path = join(folder, 'song.gp');
+    const text = 'A sufficiently long description of the song for the brief.';
+    const run = (name: string, input: Record<string, unknown>) => {
+      const operation = OPERATIONS.find((o) => o.name === name)!;
+      return (operation.run as (args: unknown) => unknown)(operation.schema.parse(input));
+    };
+    await writeFile(path, exportNotation(`${GUITAR} 0.6.1 | 0.6.1`));
+    await run('save_song_brief', { path, form: text, feel: text, roles: text, harmony: text, style: text });
+    const before = (await readdir(folder)).sort();
+    const attempt = async () =>
+      run('replace_bars', {
+        path,
+        edits: [{ track: 1, from: 1, bars: [':2 0.6 0.6'] }],
+        intent: { request: 'write a new part', basis: 'request_is_concrete', plan: text, expect: [{ measure: 'hits_with_kick', track: 1, change: 'same' }] },
+      });
+    await expect(attempt()).rejects.toThrow(NOTHING);
+    expect((await readdir(folder)).sort()).toEqual(before);
+    await rm(folder, { recursive: true });
   });
 
   test('drums alone can lock the kick to an untouched guitar', () => {
