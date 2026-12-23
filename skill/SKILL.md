@@ -52,6 +52,8 @@ The brief is stored as `song.brief.md` next to the song, the plan as `song.plan.
 
 Run `inspect_score`. If it shows no saved brief, run `analyze_song` and `read_bars` for the whole song, then write down what you learned with `save_song_brief`. Editing is refused without one. Be specific and cite bars.
 
+The brief is read as fact by every later conversation. Write into it only what the file shows and what the user said, and give the user's wishes in their own words. An idea of yours stays out of it, or is marked as yours, for example "Suggested by Claude, not confirmed: ...", until the user confirms it. Otherwise your suggestion comes back as the user's requirement.
+
 If the file names no sections, say which bars you take for a verse or chorus and let the user correct you.
 
 ## Clarify

@@ -177,7 +177,7 @@ export const OPERATIONS: readonly Operation[] = [
     name: 'save_song_brief',
     title: 'Save song brief',
     description:
-      'Write down how this song works, in words, based on analyze_song and read_bars. It is stored next to the song, shown by inspect_score and required for editing. The user can read and correct it. Be specific to this song and cite bars.',
+      'Write down how this song works, in words, based on analyze_song and read_bars. It is stored next to the song, shown by inspect_score and required for editing. The user can read and correct it. Be specific to this song and cite bars. Write only what the file shows or the user said, and mark your own ideas as suggestions until the user confirms them.',
     schema: z.strictObject({
       path,
       form: part.describe(`${BRIEF_PARTS.form}: the sections with their bars, how energy rises and falls, how changes are set up`),
