@@ -67,7 +67,7 @@ Claude cannot read Guitar Pro files by itself. The skill brings a program that t
 
 For new parts there is a step before writing. Left alone, a language model writes nearly the same riff for every song. The program therefore deals a few directions from a style sheet, drawn at random, and Claude sketches or describes them for you to choose from. A sketch that does not have the rhythm of its direction, or that is nearly the same as another one, is refused.
 
-For a whole song Claude first saves a plan (`song.plan.json`) of its sections and what returns. The plan follows a form dealt at random from the style sheet, because left alone Claude gives every song nearly the same form. The program checks the plan, copies repeats instead of letting Claude write them again, and reports how much of each variation still matches its original.
+For a whole song Claude first saves a plan (`song.plan.json`) of its sections and what returns. The plan follows a form dealt at random from the style sheet, because left alone Claude gives every song nearly the same form. The program checks the plan, copies repeats instead of letting Claude write them again, and reports how much of each variation still matches its original. It also measures the written sections against the plan: where the note density moves against the planned energy, and what changes at each section start.
 
 Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is overwritten.
 

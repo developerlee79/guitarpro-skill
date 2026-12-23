@@ -13,6 +13,7 @@ import { checkForm, dealForms, describeForm, readFormCode, sheetIdOf, sheetIdOfF
 import { describeScale } from './harmony.js';
 import { MEASURE_NAMES, checkExpectations, describeEffect, findPassage } from './intent.js';
 import { barRange } from './measure.js';
+import { describeNotes } from './plan-notes.js';
 import { PLAN_FIELDS, type PlacedSection, type SavedPlan, compareWithOrigin, copyEdits, describeGrid, describePlan, describeSection, loadPlan, originOf, savePlan } from './plan.js';
 import { studyReference } from './reference.js';
 import { type BarEdit, checkLinks, replaceBars } from './replace-bars.js';
@@ -145,7 +146,13 @@ export const OPERATIONS: readonly Operation[] = [
           ? `Saved brief (${brief.path}):\n${brief.text}`
           : `The saved brief is outdated because tracks or bars were added or removed. Update it with save_song_brief.\n${brief.text}`;
       const plan = await loadPlan(input.path, score);
-      return [describeScore(score), status, ...(plan ? [`Song plan (${plan.path}):\n${describePlan(plan)}`] : [])].join('\n\n');
+      const notes = plan && !plan.problem ? describeNotes(score, plan.sections) : [];
+      return [
+        describeScore(score),
+        status,
+        ...(plan ? [`Song plan (${plan.path}):\n${describePlan(plan)}`] : []),
+        ...(notes.length > 0 ? [notes.join('\n')] : []),
+      ].join('\n\n');
     },
   }),
   operation({
@@ -279,6 +286,7 @@ export const OPERATIONS: readonly Operation[] = [
         ...targets.map((target) => describeCopy(plan.sections, target)),
         ...copied.untied,
         ...(linkChanges.length > 0 ? ['Connections that changed:', ...linkChanges] : []),
+        ...describeNotes(loadScore(copied.bytes), plan.sections, targets),
       ].join('\n');
     },
   }),
@@ -484,6 +492,7 @@ export const OPERATIONS: readonly Operation[] = [
         ...describeShapes(passage),
         ...(linkChanges.length > 0 ? ['Connections that changed:', ...linkChanges] : []),
         ...(planned.length > 0 ? ['In the song plan:', ...describePlanned(plan!, planned, after)] : []),
+        ...(planned.length > 0 ? describeNotes(after, plan!.sections, planned) : []),
         ...(plan?.problem ? [`${plan.problem}.`] : []),
       ];
       return [`Saved ${await saveNextVersion(file, bytes)}`, ...summary].join('\n');

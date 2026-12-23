@@ -6,6 +6,8 @@ const QUARTER_TICKS = 960;
 const KICK = [35, 36];
 const SNARE = [38, 40];
 const SIDE_STICK = [37];
+export const CRASH = [49, 52, 55, 57];
+export const TOM = [41, 43, 45, 47, 48, 50];
 const NOT_A_DRUM = /^(sticks|metronome)/i;
 const SHEET_STEPS = [480, 320, 240, 160, 120];
 const RHYTHM_STEPS = [960, ...SHEET_STEPS];
@@ -125,7 +127,7 @@ function isDrum(note: Note, sounds: readonly number[]): boolean {
   );
 }
 
-function drumHits(score: Score, bars: Bars, sounds: readonly number[]): Hit[] {
+export function drumHits(score: Score, bars: Bars, sounds: readonly number[]): Hit[] {
   const found = staves(score)
     .filter((staff) => staff.isPercussion)
     .flatMap((staff) => hits(staff, bars).filter((hit) => hit.notes.some((note) => isDrum(note, sounds))));
