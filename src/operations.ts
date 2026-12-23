@@ -121,7 +121,7 @@ export const OPERATIONS: readonly Operation[] = [
     name: 'list_scores',
     title: 'List scores',
     description: 'List the Guitar Pro files in a folder, newest first. Saved versions end in -v2, -v3 and so on.',
-    schema: z.object({ folder: z.string().min(1).describe('Folder path. "~" is the home folder.') }),
+    schema: z.strictObject({ folder: z.string().min(1).describe('Folder path. "~" is the home folder.') }),
     effect: 'reads',
     run: async ({ folder }) => {
       const files = await listScoreFiles(folder);
@@ -135,7 +135,7 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Inspect score',
     description:
       'Overview of a Guitar Pro file: tempo, time signatures, key, sections, and for every track its tuning, where it plays and, for drums, the available sounds. Call this first.',
-    schema: z.object({ path }),
+    schema: z.strictObject({ path }),
     effect: 'reads',
     run: async (input) => {
       const score = await open(input.path);
@@ -160,7 +160,7 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Analyze song',
     description:
       'Measured facts for every section: length in seconds, pulse (how often the snare lands), roots, and for each instrument its density, silence, range, palm mutes, most common rhythm and how often it hits with the kick. Use it to understand the song and to check what you say about it.',
-    schema: z.object({
+    schema: z.strictObject({
       path,
       from: number.optional().describe('First bar of a passage. The whole song by section if omitted.'),
       to: number.optional().describe('Last bar of the passage'),
@@ -177,8 +177,8 @@ export const OPERATIONS: readonly Operation[] = [
     name: 'save_song_brief',
     title: 'Save song brief',
     description:
-      'Write down how this song works, in words, based on analyze_song and read_bars. It is stored next to the song, shown by inspect_score and required for editing. The user can read and correct it. Be specific to this song and cite bars.',
-    schema: z.object({
+      'Write down how this song works, in words, based on analyze_song and read_bars. It is stored next to the song, shown by inspect_score and required for editing. The user can read and correct it. Be specific to this song and cite bars. Write only what the file shows or the user said, and mark your own ideas as suggestions until the user confirms them.',
+    schema: z.strictObject({
       path,
       form: part.describe(`${BRIEF_PARTS.form}: the sections with their bars, how energy rises and falls, how changes are set up`),
       feel: part.describe(`${BRIEF_PARTS.feel}: BPM, meter, where the pulse lies, how dense or open each section is`),
@@ -224,7 +224,7 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Suggest forms',
     description:
       'Deal a few whole-song forms from style sheets: which material comes when and what the sections do. They are drawn at random, so every call gives others. Use it before save_song_plan, because without it every song gets the same form.',
-    schema: z.object({
+    schema: z.strictObject({
       path,
       sheets: z
         .array(z.string().min(1))
@@ -249,7 +249,7 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Repeat sections',
     description:
       'Copy the bars of repeats and variations from the section where their material first appears, on every tab and drum track, and save the result as a new version. Run it once the new material is written. Then change in each variation what the plan says.',
-    schema: z.object({
+    schema: z.strictObject({
       path,
       sections: z.array(number).min(1).describe('Section numbers from the song plan'),
       allowBrokenLinks: z
@@ -295,7 +295,7 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Read bars',
     description:
       'Read the exact notes of one or more tracks as alphaTex, one line per bar. Without a range it returns the whole song. Repeated bars are shortened to "same as bar N".',
-    schema: z.object({
+    schema: z.strictObject({
       path,
       tracks: z.array(number).min(1).optional().describe('Track numbers from inspect_score. All tracks if omitted.'),
       from: number.optional().describe('First bar. 1 if omitted.'),
@@ -319,7 +319,7 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Study reference',
     description:
       'Measure how a real part is built: which bars return and which are changed, the rhythm of each shape, the steps of its lowest line, shapes of the hand, techniques and the beats under it. Use it on songs of a style the user likes, or on their own songs, to write a style sheet from facts. Give one section at a time.',
-    schema: z.object({
+    schema: z.strictObject({
       path,
       track: number.describe('Track number from inspect_score, a guitar or bass'),
       staff: number.optional().describe('Only for tracks with more than one staff'),
@@ -360,7 +360,7 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Suggest directions',
     description:
       'Deal a few contrasting directions for a new part from style sheets: form, rhythm grid, notes, playing, drums and a turn. They are drawn at random, so every call gives others. Use it before you write new parts for a song, because without it parts come out alike. Rhythm grids have one character per step and a space between quarter notes: X is an accented or ringing hit, x a lighter or muted one, a dot is a step without a new hit.',
-    schema: z.object({
+    schema: z.strictObject({
       path,
       sheets: z
         .array(z.string().min(1))
@@ -397,11 +397,11 @@ export const OPERATIONS: readonly Operation[] = [
     name: 'replace_bars',
     title: 'Replace bars',
     description: `Replace bars on one or more tracks of a .gp file and save the result as a new version next to it. Effects, audio and all other bars stay as they are.\n${NOTATION_GUIDE}`,
-    schema: z.object({
+    schema: z.strictObject({
       path,
       edits: z
         .array(
-          z.object({
+          z.strictObject({
             track: number.describe('Track number from inspect_score'),
             staff: number.optional().describe('Only for tracks with more than one staff'),
             from: number.describe('First bar to replace'),
@@ -409,7 +409,7 @@ export const OPERATIONS: readonly Operation[] = [
           }),
         )
         .min(1),
-      intent: z.object({
+      intent: z.strictObject({
         request: z.string().min(1).describe("The user's own words"),
         basis: z
           .enum(['request_is_concrete', 'user_chose_option', 'user_left_it_to_me', 'sketch_to_choose_from'])
@@ -419,7 +419,7 @@ export const OPERATIONS: readonly Operation[] = [
         plan: z.string().min(40).describe('What will happen in these bars and how it fits the bars around them'),
         expect: z
           .array(
-            z.object({
+            z.strictObject({
               measure: z.enum(MEASURE_NAMES),
               track: number.optional().describe('Needed for everything except snare_spacing and kick_rate'),
               staff: number.optional().describe('Only for tracks with more than one staff'),
@@ -430,14 +430,14 @@ export const OPERATIONS: readonly Operation[] = [
             'The measurable core of the plan. A half-time feel is snare_spacing up. A busier part is hit_rate up. If an expectation is not met, nothing is saved. May be an empty list when a direction is given.',
           ),
         direction: z
-          .object({
+          .strictObject({
             code: z.string().min(1).describe('Code from suggest_directions, such as my-style:1.4.2.3.1.2'),
             sheet: z.string().min(1).optional().describe('Sheet or folder the direction was dealt from. The folder of the song if omitted.'),
             track: number.describe('Track that plays the rhythm of the direction'),
             staff: number.optional().describe('Only for tracks with more than one staff'),
           })
           .optional()
-          .describe('The direction this part is written from. If the part does not have its rhythm, nothing is saved.'),
+          .describe('The direction this part is written from. The answer says how many bars follow its rhythm.'),
         differentFrom: z
           .array(path)
           .max(4)
@@ -486,7 +486,7 @@ export const OPERATIONS: readonly Operation[] = [
       const summary = [
         describeDifferences(before, after),
         ...(met.length > 0 ? ['Expectations met:', ...met] : []),
-        ...(followed.length > 0 ? ['Direction followed:', ...followed] : []),
+        ...(followed.length > 0 ? ['Direction, a rough count that does not stop the save:', ...followed] : []),
         ...(compared.length > 0 ? ['Compared with other versions:', ...compared] : []),
         describeEffect(passage),
         ...describeShapes(passage),
@@ -503,10 +503,10 @@ export const OPERATIONS: readonly Operation[] = [
     title: 'Set tempo',
     description:
       'Set the tempo in BPM at the start of bars and save the result as a new version. The tempo of bar 1 lasts until the next change; other tempo changes stay as they are. Change a tempo the user chose, in a written or an empty song, only when they ask for it.',
-    schema: z.object({
+    schema: z.strictObject({
       path,
       tempos: z
-        .array(z.object({ bar: number.describe('Bar where the tempo starts'), bpm: z.number().int().positive().max(1000).describe('Quarter notes per minute') }))
+        .array(z.strictObject({ bar: number.describe('Bar where the tempo starts'), bpm: z.number().int().positive().max(1000).describe('Quarter notes per minute') }))
         .min(1),
     }),
     effect: 'adds a version',
@@ -526,7 +526,7 @@ export const OPERATIONS: readonly Operation[] = [
     name: 'compare_scores',
     title: 'Compare scores',
     description: 'List the bars whose notes differ between two versions of a song. Use read_bars to see the notes.',
-    schema: z.object({ before: path, after: path }),
+    schema: z.strictObject({ before: path, after: path }),
     effect: 'reads',
     run: async ({ before, after }) =>
       describeDifferences(await open(before), await open(after)),

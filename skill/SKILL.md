@@ -52,6 +52,8 @@ The brief is stored as `song.brief.md` next to the song, the plan as `song.plan.
 
 Run `inspect_score`. If it shows no saved brief, run `analyze_song` and `read_bars` for the whole song, then write down what you learned with `save_song_brief`. Editing is refused without one. Be specific and cite bars.
 
+The brief is read as fact by every later conversation. Write into it only what the file shows and what the user said, and give the user's wishes in their own words. An idea of yours stays out of it, or is marked as yours, for example "Suggested by Claude, not confirmed: ...", until the user confirms it. Otherwise your suggestion comes back as the user's requirement.
+
 If the file names no sections, say which bars you take for a verse or chorus and let the user correct you.
 
 ## Clarify
@@ -139,7 +141,7 @@ JSON
 
 - `basis` says why the direction is settled: `request_is_concrete`, `user_chose_option`, `user_left_it_to_me` or `sketch_to_choose_from`. If none is true, go back to Clarify.
 - `expect` is the measurable core of the plan, compared with the same bars before. If it is not met, nothing is saved and you correct the notes. Measures: `snare_spacing`, `kick_rate`, and per track `hit_rate`, `silence`, `pitch`, `lowest_string`, `palm_mute`, `chords`, `hits_with_kick`. Changes: `up`, `down`, `same`.
-- `direction` (`{ "code": "...", "track": 2 }`) names the direction the part is written from. Give it for every part that came from `suggest_directions`, short or long, and add `sheet` if the sheet is not next to the song. If less than half of its bars have that rhythm, nothing is saved. With a direction, `expect` may be an empty list, so that a guess about density does not bend the rhythm.
+- `direction` (`{ "code": "...", "track": 2 }`) names the direction the part is written from. Give it for every part that came from `suggest_directions`, short or long, and add `sheet` if the sheet is not next to the song. The answer says how many of its bars follow that rhythm. The count is rough and does not stop the save, so read the bars against the rhythm yourself and correct them if the part lost it. With a direction, `expect` may be an empty list, so that a guess about density does not bend the rhythm.
 - `differentFrom` lists versions with other candidates for the same bars. If the new part is nearly the same, nothing is saved.
 - For 3 or more played bars the answer gives the shape of each part: how many bars differ and whether any returns. Read it before you report. "No bar ever returns" means that the motif is missing. Fix that before you report.
 

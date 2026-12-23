@@ -132,6 +132,26 @@ describe('harmony', () => {
   });
 });
 
+describe('length', () => {
+  const firstLine = (bars: string) => analyzeSong(guitar(bars)).split('\n')[0];
+
+  test('is given as written only for a song without repeats', () => {
+    expect(firstLine('0.6.1 | 1.6.1 | 2.6.1 | 3.6.1')).toBe('Untitled: 4 bars, 8.0 s as written');
+  });
+
+  test('counts a repeated passage once per time it is played', () => {
+    expect(firstLine('\\ro 0.6.1 | 1.6.1 | \\rc 3 2.6.1 | 3.6.1')).toBe(
+      'Untitled: 4 bars, 8.0 s as written, 10 bars and 20.0 s with repeats played',
+    );
+  });
+
+  test('follows alternate endings', () => {
+    expect(firstLine('\\ro 0.6.1 | \\ae 1 \\rc 2 1.6.1 | \\ae 2 2.6.1 | 3.6.1')).toBe(
+      'Untitled: 4 bars, 8.0 s as written, 5 bars and 10.0 s with repeats played',
+    );
+  });
+});
+
 test('a song without section names is shown in blocks', () => {
   const text = analyzeSong(guitar(Array(10).fill('0.6.1').join(' | ')));
   expect(text).toContain('The file names no sections');

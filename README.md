@@ -63,9 +63,9 @@ Claude cannot read Guitar Pro files by itself. The skill brings a program that t
 
 1. **Understand.** The program measures every section: length, pulse, density, rhythm, range, harmony and how the instruments lock together. Claude puts this into words in a brief (`song.brief.md`), which you can correct. The program refuses to edit a song without one.
 2. **Decide.** Claude has to say why the direction is settled: your request was concrete, you picked an option, or you left the choice to it.
-3. **Write and check.** Each edit states its intended effect, for example "the snare lands less often". The program measures the new bars. If they do something else, nothing is saved and Claude has to correct them.
+3. **Write and check.** Each edit states its intended effect, for example "the snare lands less often". The program measures the new bars. If they do not have the stated effect, nothing is saved and Claude has to correct them.
 
-For new parts there is a step before writing. Left alone, a language model writes nearly the same riff for every song. The program therefore deals a few directions from a style sheet, drawn at random, and Claude sketches or describes them for you to choose from. A sketch that does not have the rhythm of its direction, or that is nearly the same as another one, is refused.
+For new parts there is a step before writing. Left alone, a language model writes nearly the same riff for every song. The program therefore deals a few directions from a style sheet, drawn at random, and Claude sketches or describes them for you to choose from. A sketch that is nearly the same as another one is refused, and each answer says how far the part follows the rhythm of its direction.
 
 For a whole song Claude first saves a plan (`song.plan.json`) of its sections and what returns. The plan follows a form dealt at random from the style sheet, because left alone Claude gives every song nearly the same form. The program checks the plan, copies repeats instead of letting Claude write them again, and reports how much of each variation still matches its original. It also measures the written sections against the plan: where the note density moves against the planned energy, and what changes at each section start.
 

@@ -3,13 +3,12 @@ import { type Direction, rhythmOfDirection, settingAt, writeCode } from './direc
 import { EditError } from './errors.js';
 import { groupBy } from './group-by.js';
 import type { Passage } from './intent.js';
-import { compareRiffs, describeShape, shareOnGrid } from './likeness.js';
+import { compareRiffs, countOnGrid, describeShape } from './likeness.js';
 import { measurePart } from './measure.js';
 import type { BarEdit } from './replace-bars.js';
 import { type Score, type Staff, findStaff } from './score.js';
 
 const SKETCH_BARS = 4;
-const ENOUGH_ON_GRID = 0.5;
 const TOO_SIMILAR = 0.5;
 
 export interface OtherVersion {
@@ -43,17 +42,10 @@ export function checkDirection(passage: Passage, direction: Direction, track: nu
   const gridAt = (bar: number) => rhythmOfDirection(direction, settingAt(passage.after, bar));
   const grids = [...groupBy(part.bars, gridAt)];
   const rhythm = grids.map(([grid, bars]) => (grids.length > 1 ? `${grid} in bars ${listBars(bars)}` : grid)).join('; ');
-  const share = shareOnGrid(staff, part.bars, gridAt);
-  if (share === undefined) return `${writeCode(direction)}: the rhythm has other bar lengths than the song, so it was not compared`;
-  const text = `${writeCode(direction)}: ${percent(share)} of the bars of ${partName(staff)} follow the rhythm ${rhythm}`;
-  if (share < ENOUGH_ON_GRID) {
-    throw new EditError(
-      'unmet-expectation',
-      'Nothing was saved. The part does not have the rhythm of its direction. Write the rhythm first and put the notes on it, or leave the direction out if the user wants something else:',
-      [text],
-    );
-  }
-  return text;
+  const { following, compared } = countOnGrid(staff, part.bars, gridAt);
+  const leftOut = part.bars.length - compared;
+  const skipped = leftOut > 0 ? `, ${leftOut} left out for having no new hit or another length than the rhythm` : '';
+  return `${writeCode(direction)}: ${following} of the ${compared} compared bars of ${partName(staff)} follow the rhythm ${rhythm}${skipped}`;
 }
 
 function counterpartOf(staff: Staff, lastBar: number, path: string, score: Score): Staff {

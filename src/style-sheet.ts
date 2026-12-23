@@ -24,18 +24,18 @@ export const SHEET_FIELDS = {
   sound: text.describe('What the listener hears and what the job of the guitar is, in one or two sentences'),
   tempo: z.tuple([z.number().positive(), z.number().positive()]).describe('Usual lowest and highest quarter-note BPM of the style itself, whatever the tempo of the song. Grids are converted when they are dealt.'),
   forms: z.array(text).min(4).describe('How 2, 4 or 8 bars are built: what returns, what changes, where'),
-  rhythms: z.array(z.object({ grid, note: text })).min(6).describe('Rhythms of the part'),
+  rhythms: z.array(z.strictObject({ grid, note: text })).min(6).describe('Rhythms of the part'),
   pitches: z.array(text).min(4).describe("Movement as intervals above the riff's root, never fixed keys or frets"),
   textures: z.array(text).min(4).describe('What the hands do: strings, single notes or chords, muting, ringing, techniques'),
   drums: z
-    .array(z.object({ kick: grid, snare: grid, note: text }))
+    .array(z.strictObject({ kick: grid, snare: grid, note: text }))
     .min(3)
     .describe('Beats the part is written against, also if the song has no drums'),
   turns: z.array(text).min(4).describe('Set-ups, surprises and ways in and out'),
   reflex: text.describe('The cliche of this style and what to write in its place'),
   songs: z
     .array(
-      z.object({
+      z.strictObject({
         order: z
           .string()
           .regex(/^[A-Z]( [A-Z])+$/)
