@@ -203,6 +203,32 @@ describe('tools', () => {
       isError: true,
     });
   });
+
+  test('every command refuses a field it does not know', async () => {
+    const { tools } = await client.listTools();
+    for (const { name } of tools) {
+      const { text, isError } = await call(name, { path, folder, before: path, after: path, unknownField: 1 });
+      expect(isError, name).toBe(true);
+      expect(text, name).toContain('unknownField');
+    }
+  });
+
+  test('a field in the wrong place of an edit is refused and nothing is saved', async () => {
+    const edits = [{ track: 1, from: 2, bars: ['0.6.1'] }];
+    const misplaced: [Record<string, unknown>, string][] = [
+      [{ path, edits, differentFrom: [path] }, 'differentFrom'],
+      [{ path, edits, intent: { ...INTENT, diferentFrom: [path] } }, 'diferentFrom'],
+      [{ path, edits: [{ ...edits[0], bar: 2 }] }, '"bar"'],
+      [{ path, edits, intent: { ...INTENT, expect: [{ ...INTENT.expect[0], staf: 1 }] } }, 'staf'],
+      [{ path, edits, intent: { ...INTENT, direction: { code: 'any:1.1.1.1.1.1', track: 1, sheets: folder } } }, 'sheets'],
+    ];
+    for (const [args, field] of misplaced) {
+      const { text, isError } = await edit(args);
+      expect(isError, field).toBe(true);
+      expect(text).toContain(field);
+    }
+    expect(await scores()).toEqual(['song.gp']);
+  });
 });
 
 describe('understanding before editing', () => {
