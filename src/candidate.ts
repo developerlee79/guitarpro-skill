@@ -9,7 +9,6 @@ import type { BarEdit } from './replace-bars.js';
 import { type Score, type Staff, findStaff } from './score.js';
 
 const SKETCH_BARS = 4;
-const ENOUGH_ON_GRID = 0.5;
 const TOO_SIMILAR = 0.5;
 
 export interface OtherVersion {
@@ -45,15 +44,7 @@ export function checkDirection(passage: Passage, direction: Direction, track: nu
   const rhythm = grids.map(([grid, bars]) => (grids.length > 1 ? `${grid} in bars ${listBars(bars)}` : grid)).join('; ');
   const share = shareOnGrid(staff, part.bars, gridAt);
   if (share === undefined) return `${writeCode(direction)}: the rhythm has other bar lengths than the song, so it was not compared`;
-  const text = `${writeCode(direction)}: ${percent(share)} of the bars of ${partName(staff)} follow the rhythm ${rhythm}`;
-  if (share < ENOUGH_ON_GRID) {
-    throw new EditError(
-      'unmet-expectation',
-      'Nothing was saved. The part does not have the rhythm of its direction. Write the rhythm first and put the notes on it, or leave the direction out if the user wants something else:',
-      [text],
-    );
-  }
-  return text;
+  return `${writeCode(direction)}: ${percent(share)} of the bars of ${partName(staff)} follow the rhythm ${rhythm}`;
 }
 
 function counterpartOf(staff: Staff, lastBar: number, path: string, score: Score): Staff {

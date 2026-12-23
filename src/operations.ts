@@ -437,7 +437,7 @@ export const OPERATIONS: readonly Operation[] = [
             staff: number.optional().describe('Only for tracks with more than one staff'),
           })
           .optional()
-          .describe('The direction this part is written from. If the part does not have its rhythm, nothing is saved.'),
+          .describe('The direction this part is written from. The answer says how many bars follow its rhythm.'),
         differentFrom: z
           .array(path)
           .max(4)
@@ -486,7 +486,7 @@ export const OPERATIONS: readonly Operation[] = [
       const summary = [
         describeDifferences(before, after),
         ...(met.length > 0 ? ['Expectations met:', ...met] : []),
-        ...(followed.length > 0 ? ['Direction followed:', ...followed] : []),
+        ...(followed.length > 0 ? ['Direction, a rough count that does not stop the save:', ...followed] : []),
         ...(compared.length > 0 ? ['Compared with other versions:', ...compared] : []),
         describeEffect(passage),
         ...describeShapes(passage),
