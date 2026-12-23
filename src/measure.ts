@@ -104,6 +104,13 @@ function timeline(score: Score): readonly BarTiming[] {
   return timings;
 }
 
+export function playedBars(score: Score): Bars {
+  const { MidiFileGenerator, AlphaSynthMidiFileHandler, MidiFile } = alphaTab.midi;
+  const generator = new MidiFileGenerator(score, new alphaTab.Settings(), new AlphaSynthMidiFileHandler(new MidiFile()));
+  generator.generate();
+  return generator.tickLookup.masterBars.map(({ masterBar }) => masterBar.index + 1);
+}
+
 export function secondsOf(score: Score, bars: Bars): number {
   return bars.reduce((sum, bar) => sum + timeline(score)[bar - 1]!.length, 0);
 }

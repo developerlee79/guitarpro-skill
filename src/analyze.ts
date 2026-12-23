@@ -5,6 +5,7 @@ import {
   barRange,
   measureDrums,
   measurePart,
+  playedBars,
   rhythmOf,
   runsOf,
   secondsOf,
@@ -96,8 +97,11 @@ export function analyzeSong(score: Score, from = 1, to = score.masterBars.length
   const isWhole = bars.length === whole.length;
   const segments = isWhole ? segmentsOf(score) : [{ bars, name: 'Selected bars' }];
   const hasSections = score.masterBars.some((bar) => bar.section);
+  const played = playedBars(score);
   const header = [
-    `${score.title || 'Untitled'}: ${whole.length} bars, ${seconds(secondsOf(score, whole))} as written, repeats not counted`,
+    `${score.title || 'Untitled'}: ${whole.length} bars, ${seconds(secondsOf(score, whole))} as written${
+      played.length === whole.length ? '' : `, ${played.length} bars and ${seconds(secondsOf(score, played))} with repeats played`
+    }`,
     `Harmony: ${describeScale(score, bars)}`,
     'In rhythms, x is a hit, a dot is a step without one, and spaces separate quarter notes.',
     ...(hasSections || !isWhole
