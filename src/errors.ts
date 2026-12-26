@@ -4,6 +4,7 @@ export type EditErrorCode =
   | 'invalid-notation'
   | 'wrong-bar-length'
   | 'broken-links'
+  | 'notes-past-bar-end'
   | 'missing-brief'
   | 'existing-brief'
   | 'unmet-expectation'

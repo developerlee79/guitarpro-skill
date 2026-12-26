@@ -87,6 +87,7 @@ Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is ove
 | `suggest_directions` | Contrasting directions for a new part from style sheets |
 | `replace_bars` | Replace bars on one or more tracks, check the intended effect and save a new version |
 | `set_tempo` | Set the tempo at the start of bars |
+| `set_time_signature` | Give bars another time signature, with rests added at their end or notes past it removed |
 | `compare_scores` | Bars that differ between two versions |
 | `list_scores` | Guitar Pro files and saved versions in a folder |
 
@@ -101,7 +102,7 @@ The program checks that the entries really differ, combines them at random and h
 ## Limits
 
 - Editing needs a Guitar Pro 7 or 8 file (`.gp`). Older formats can be read. Save them as `.gp` in Guitar Pro to edit them.
-- Tracks and bars cannot be added yet. Time signatures, sections and lyrics cannot be changed yet. The tempo can be set, except in songs synchronised with an audio recording.
+- Tracks and bars cannot be added yet. Sections and lyrics cannot be changed yet. The tempo and time signatures can be set, except in songs synchronised with an audio recording.
 - Only tabs and drums can be edited, not tracks without strings.
 - The measurements say what the notes do, not whether they sound good. Claude cannot hear the result. You can.
 - In a skill, Claude is told to use only this program, but nothing can force it to. The MCP server is stricter in clients without shell or file tools, because there it offers the only way to a file.

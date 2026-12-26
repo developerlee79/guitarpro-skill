@@ -3,9 +3,9 @@ import type { ParsedVoice } from './notation.js';
 import type { Beat, MasterBar, Voice } from './score.js';
 
 const QUARTER_TICKS = 960;
-const TOLERANCE_TICKS = 0.5;
+export const TOLERANCE_TICKS = 0.5;
 
-function beatTicks(beat: Beat): number {
+export function beatTicks(beat: Beat): number {
   if (beat.graceType !== alphaTab.model.GraceType.None) return 0;
   const value = beat.duration as number;
   const base = value < 0 ? QUARTER_TICKS * 4 * -value : (QUARTER_TICKS * 4) / value;
@@ -13,14 +13,18 @@ function beatTicks(beat: Beat): number {
   return beat.hasTuplet ? (dotted * beat.tupletDenominator) / beat.tupletNumerator : dotted;
 }
 
-function quarters(ticks: number): string {
+export function signatureTicks(numerator: number, denominator: number): number {
+  return (QUARTER_TICKS * 4 * numerator) / denominator;
+}
+
+export function quarters(ticks: number): string {
   return String(Number((ticks / QUARTER_TICKS).toFixed(3)));
 }
 
-export function findLengthProblem({ label }: ParsedVoice, voice: Voice, masterBar: MasterBar): string[] {
+export function findLengthProblem({ label }: Pick<ParsedVoice, 'label'>, voice: Voice, masterBar: MasterBar): string[] {
   if (masterBar.isFreeTime) return [];
   const { timeSignatureNumerator, timeSignatureDenominator } = masterBar;
-  const expected = (QUARTER_TICKS * 4 * timeSignatureNumerator) / timeSignatureDenominator;
+  const expected = signatureTicks(timeSignatureNumerator, timeSignatureDenominator);
   const actual = voice.beats.reduce((sum, beat) => sum + beatTicks(beat), 0);
   const fits = masterBar.isAnacrusis
     ? actual <= expected + TOLERANCE_TICKS

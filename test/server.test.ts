@@ -69,6 +69,7 @@ describe('tools', () => {
       'save_song_plan',
       'save_style_sheet',
       'set_tempo',
+      'set_time_signature',
       'study_reference',
       'suggest_directions',
       'suggest_forms',
@@ -80,7 +81,7 @@ describe('tools', () => {
   test('only commands that write are marked as changing files', async () => {
     const { tools } = await client.listTools();
     const changing = tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name);
-    expect(changing.sort()).toEqual(['repeat_sections', 'replace_bars', 'save_song_brief', 'save_song_plan', 'save_style_sheet', 'set_tempo']);
+    expect(changing.sort()).toEqual(['repeat_sections', 'replace_bars', 'save_song_brief', 'save_song_plan', 'save_style_sheet', 'set_tempo', 'set_time_signature']);
     const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name);
     expect(destructive.sort()).toEqual(['save_song_brief', 'save_song_plan', 'save_style_sheet']);
   });

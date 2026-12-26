@@ -82,14 +82,18 @@ function exportStaff(staff: Staff, bars: readonly Bar[]): string {
 }
 
 export function writeVoice(bar: Bar, voice: Voice, startsWithDynamics = true): string {
-  if (voice.isEmpty) return '';
+  return writeBeats(bar, voice, startsWithDynamics).join(' ');
+}
+
+export function writeBeats(bar: Bar, voice: Voice, startsWithDynamics = true): string[] {
+  if (voice.isEmpty) return [];
   const notation = exportStaff(bar.staff, [view(bar, { index: 0, voices: [voice] })]);
   const beats = parse(notation).bars.flatMap((b) => b.beats);
   if (beats.length !== voice.beats.length) {
     throw new Error(`Bar ${bar.index + 1} has ${voice.beats.length} beats but ${beats.length} were written`);
   }
   const source = codePoints(notation);
-  return beats.map((beat, i) => writeBeat(source, beat, startsWithDynamics && i === 0 ? voice.beats[0]!.dynamics : undefined)).join(' ');
+  return beats.map((beat, i) => writeBeat(source, beat, startsWithDynamics && i === 0 ? voice.beats[0]!.dynamics : undefined));
 }
 
 function writeBeat(source: SourceText, beat: BeatNode, dynamics: alphaTab.model.DynamicValue | undefined): string {
