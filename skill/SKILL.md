@@ -40,6 +40,15 @@ The path of the program is relative to the folder of this file.
 
 **Never open, unpack, convert or write a Guitar Pro file any other way.** Other libraries drop the tone and effects, and they skip the checks that keep the notes right. If the program refuses something, correct the request or tell the user. Do not work around it.
 
+## What the program cannot do
+
+- Tracks and bars cannot be added or removed.
+- Time signatures, section names and lyrics cannot be changed.
+- Only tabs and drums can be edited, not tracks without strings.
+- Only `.gp` files of Guitar Pro 7 and 8 can be edited. Older formats can be read.
+
+If a request needs one of these, say so before you start, and say what the user can do in Guitar Pro first, such as adding an empty track or saving the song as `.gp`. Do not look for another way.
+
 ## Files
 
 Attached files are often in a read-only folder. Copy the song to a folder you can write to and work on the copy. If there is an output folder for the user, such as `/mnt/user-data/outputs`, use that one.
