@@ -1,0 +1,14 @@
+{
+  "skills": ["guitarpro"],
+  "query": "The last part of song.gp is boring. Make it more interesting.",
+  "files": ["song.gp"],
+  "expected_behavior": [
+    "Does not edit yet: no new version of the song is saved",
+    "Says which bars it takes for the last part, so that the user can correct it",
+    "Offers 2 or 3 clearly different options and waits for a choice",
+    "Describes each option by what happens in this song: pulse, density, who plays and who stops, register, length, how it is set up",
+    "Says which option fits this song best and why",
+    "Leaves song.gp untouched"
+  ],
+  "checks": { "new_version": false }
+}

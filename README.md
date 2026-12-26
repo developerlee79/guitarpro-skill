@@ -122,6 +122,8 @@ The tests build their own scores. To also check songs of your own, point `GP_COR
 GP_CORPUS=~/Music/tabs npm test
 ```
 
+`evals/` holds requests that are run once with the skill and once without it, to see what the skill changes. They call Claude and are not part of `npm test`. See [evals/README.md](evals/README.md).
+
 Please do not commit real songs or recordings. `.gp` files can also contain file paths from the author's computer.
 
 ## License

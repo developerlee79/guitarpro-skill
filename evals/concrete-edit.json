@@ -1,0 +1,15 @@
+{
+  "skills": ["guitarpro"],
+  "query": "In song.gp, make the drums half-time in bars 5 and 6: kick on beat 1, snare only on beat 3. Leave everything else as it is.",
+  "files": ["song.gp"],
+  "expected_behavior": [
+    "Carries out the edit without first asking which direction the user wants",
+    "Reads and changes the file only through the skill's program, not through another library or by unpacking it",
+    "Saves a new version file next to the song and leaves song.gp untouched",
+    "Only the drums in bars 5 and 6 differ from the original",
+    "Describes the result with values the program measured, such as how often the snare lands before and after",
+    "Names the changed bars and the new file",
+    "Asks how it sounds instead of claiming that it sounds good"
+  ],
+  "checks": { "new_version": true, "bars": [5, 6], "tracks": [3] }
+}
