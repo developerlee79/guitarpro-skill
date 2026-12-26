@@ -65,9 +65,11 @@ Claude cannot read Guitar Pro files by itself. The skill brings a program that t
 2. **Decide.** Claude has to say why the direction is settled: your request was concrete, you picked an option, or you left the choice to it.
 3. **Write and check.** Each edit states its intended effect, for example "the snare lands less often". The program measures the new bars. If they do not have the stated effect, nothing is saved and Claude has to correct them.
 
+With the skill, Claude works by default with the riffs you wrote: it varies them, extends them and arranges the other instruments around them. It writes a new riff only when you ask for one or the song is still empty.
+
 For new parts there is a step before writing. Left alone, a language model writes nearly the same riff for every song. The program therefore deals a few directions from a style sheet, drawn at random, and Claude sketches or describes them for you to choose from. A sketch that is nearly the same as another one is refused, and each answer says how far the part follows the rhythm of its direction.
 
-For a whole song Claude first saves a plan (`song.plan.json`) of its sections and what returns. The plan follows a form dealt at random from the style sheet, because left alone Claude gives every song nearly the same form. The program checks the plan, copies repeats instead of letting Claude write them again, and reports how much of each variation still matches its original. It also measures the written sections against the plan: where the note density moves against the planned energy, and what changes at each section start.
+For a whole song Claude first saves a plan (`song.plan.json`) of its sections and what returns. If the song already has your riffs, the plan is built from them. For a new song it follows a form dealt at random from the style sheet, because left alone Claude gives every song nearly the same form. The program checks the plan, copies repeats instead of letting Claude write them again, and reports how much of each variation still matches its original. It also measures the written sections against the plan: where the note density moves against the planned energy, and what changes at each section start.
 
 Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is overwritten.
 
