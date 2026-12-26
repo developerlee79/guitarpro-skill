@@ -78,7 +78,7 @@ export function hasNotes(bar: Bar): boolean {
   return repeatsPrevious(bar) || bar.voices.some((voice) => voice.beats.some((beat) => beat.notes.length > 0));
 }
 
-function ranges(bars: readonly Bar[]): string {
+export function ranges(bars: readonly { readonly index: number }[]): string {
   const runs = bars.reduce<[number, number][]>((found, { index }) => {
     const last = found.at(-1);
     return last && last[1] === index ? [...found.slice(0, -1), [last[0], index + 1]] : [...found, [index + 1, index + 1]];

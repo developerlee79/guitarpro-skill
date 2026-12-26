@@ -34,12 +34,22 @@ The path of the program is relative to the folder of this file.
 | `replace_bars` | `edits`, `intent`, `allowBrokenLinks` (optional, only after the user agrees) |
 | `set_tempo` | `tempos` |
 | `add_track` | `tracks` (only after the user agrees) |
+| `set_time_signature` | `changes`, `cutNotes` (optional, only after the user agrees) |
 | `compare_scores` | `before` and `after` instead of `path` |
 | `list_scores` | `folder` instead of `path` |
 
 `node scripts/guitarpro.mjs help replace_bars` explains a command and every field of its input.
 
 **Never open, unpack, convert or write a Guitar Pro file any other way.** Other libraries drop the tone and effects, and they skip the checks that keep the notes right. If the program refuses something, correct the request or tell the user. Do not work around it.
+
+## What the program cannot do
+
+- Bars cannot be added or removed, and tracks cannot be removed.
+- Section names and lyrics cannot be changed.
+- Only tabs and drums can be edited, not tracks without strings.
+- Only `.gp` files of Guitar Pro 7 and 8 can be edited. Older formats can be read.
+
+If a request needs one of these, say so before you start, and say what the user can do in Guitar Pro first, such as adding empty bars or saving the song as `.gp`. Do not look for another way.
 
 ## Files
 
@@ -59,13 +69,31 @@ If the file names no sections, say which bars you take for a verse or chorus and
 
 ## Clarify
 
-A request is open when it could lead to clearly different music: a genre or scene name, "heavier", "more interesting", "fix this part". Do not edit yet. Offer 2 or 3 different options and wait.
+A request is open when it could lead to clearly different music: a genre or scene name, "heavier", "more interesting", "fix this part". Do not edit yet. Offer 2 or 3 different options and wait. Build the options from bars the user wrote, as described in the next section, and describe them in words. They are written once the user has picked one. New material is an option only when the user asked for it or has written nothing yet.
 
 Describe each option by what happens in this song: pulse, density, who plays and who stops, register, length, and how it is set up. Names of scenes or bands are only a hint, because the same word covers many styles. Say which option fits this song best and why.
 
 When a request is already concrete, do not ask. Just do it.
 
+## Start from what the user wrote
+
+When the song has riffs of the user, work with them. This is the default for every request that does not ask for new material in words, such as "write a new riff" or "something else here".
+
+- **Vary.** Keep the riff and change one thing: its ending, its last time through, the octave, the touch, the accents, the root it sits on, the drums under it.
+- **Extend.** Make a phrase longer, answer it with a second half, or carry it into the next section. Bars cannot be added, so say which bars this replaces.
+- **Arrange.** Leave the riff as it is and write the other instruments for it: bass, drums, a second guitar, who rests and who comes in. Such a part takes its rhythm and hand shapes from the riff. A part the user calls new belongs to the next section.
+
+Read the bars first and say which ones you start from. In the report, name what stayed and what changed. This work, and a small change to any part already in the song, needs no style sheet and no direction.
+
+If the request names a style, find out how that style works first (see [references/style-sheets.md](references/style-sheets.md)), then change the user's riff with that. Your memory of a style is its cliche.
+
+A request for a section, such as "write a chorus", does not say whether it wants new material. Offer one built from the user's riffs and ask whether they want new material instead. Empty bars are not a request for a new riff either. Fill them from material the song already has, or ask.
+
+If the user wrote nothing yet, or asks for new material, go on to the next section.
+
 ## Find a direction
+
+This section is for new material: the user asked for it, or the song is still empty.
 
 Your first idea for a new part is nearly the same for every song: even eighths from beat 1, muted open low string, power chords at frets 1, 3 and 6. Knowing this does not prevent it, and avoiding it on purpose only produces chords without a motif. So never start a new riff or part from your own first idea.
 
@@ -80,13 +108,13 @@ Then do one of these:
 
 Deal once for a song, not once for every section. A song lives from a few cells that return. Build its other parts from the same rhythm or hand shapes, and look for contrast in register, density and length.
 
-Small changes to a part the user already has need no direction.
-
 ## Plan the song
 
 Before you write a whole song or more than one section, save a plan with `save_song_plan` and show it to the user. A song is a few materials that come back, not a row of new riffs. Most songs bring their main parts back several times, and the bars inside a part repeat with small changes.
 
-Your first form is nearly the same for every song: a short intro, then verse and chorus in blocks of 4 and 8 bars. So deal forms with `suggest_forms` first and plan from one of them, the way parts are written from directions. Give its code as `form`. The form is a hint for the order of materials: an intro, an ending or a pickup of its own may be added at the very start or end; any other departure is refused unless you say why in `formDeviation`. `suggest_directions` then deals from the sheet of the form. Offer the forms to the user. If the user left the choice to you, take the first one dealt unless it contradicts the song, because your own pick is the same form every time.
+If the song already has riffs of the user, they are the materials of the plan. Mark each one `new` where it first stands and leave its notes as they are. Sections the user has already written keep their notes too. If one brings a riff back, plan it as a variation and say how it differs. Build only the empty sections as repeats and variations, and use `repeat_sections` only on those, because it writes over what is there. If the song needs a material the user has not written, ask first. Deal a form only when the user asked for new material or wants a form suggested.
+
+Your first form is nearly the same for every song: a short intro, then verse and chorus in blocks of 4 and 8 bars. So for a song that is still to be written, deal forms with `suggest_forms` first and plan from one of them, the way parts are written from directions. Give its code as `form`. The form is a hint for the order of materials: an intro, an ending or a pickup of its own may be added at the very start or end; any other departure is refused unless you say why in `formDeviation`. `suggest_directions` then deals from the sheet of the form. Offer the forms to the user. If the user left the choice to you, take the first one dealt unless it contradicts the song, because your own pick is the same form every time.
 
 Each form says whether the song's tempo fits the style, also at half or double speed. Only if it does not fit, and the user has not chosen the tempo, set one in the style's range with `set_tempo` before you write; otherwise ask first. A feel of `half` or `double` is a hint for drums and rhythm at the same tempo, not a tempo change, unless the style really changes speed there. If the sheet lists no songs yet, find out how songs of the style are built and add them (see [references/style-sheets.md](references/style-sheets.md)).
 
@@ -96,9 +124,9 @@ Each form says whether the song's tempo fits the style, also at half or double s
 
 Then write in this order:
 
-1. Write each new material where it first appears, from a direction as above.
+1. Write each material that is not there yet where it first appears, from a direction as above.
 2. Copy its repeats and variations with `repeat_sections`. Repeats are not written by hand, and editing one is refused. A variation shorter than its original gets the first bars of it; a longer one gets all of them and the rest is yours to write. A pickup bar at the start of the song needs a section of its own, because a repeat starts on a full bar.
-3. Change each variation as the plan says. `replace_bars` then answers with the plan of the section and how many bars of each track still match the original. If you change an original later, copy its repeats again.
+3. Change each variation as the plan says. `replace_bars` then answers with the plan of the section and how many bars of each track still match the original. If you change an original later, copy again the repeats that you made with `repeat_sections`.
 
 `inspect_score`, `replace_bars` and `repeat_sections` also measure the written sections against the plan: what each one plays, where the hits per second move against the planned energy, and what changes at each section start, next to the transition you planned. It is advice, not a refusal. Hits per second are not energy, so keep a section whose weight comes from a slower pulse or a lower register. When a section start shows no measured change, check that the planned transition is in the notes. A section without a struck note is left out, even if its silence is planned, and so are the section starts on both sides of it.
 
@@ -108,7 +136,7 @@ Before each section, read its line in the plan and the bars before it. The plan 
 
 ### A part that holds together
 
-1. Drums first, then rhythm, then notes. Take the beat of the direction, decide whether the part doubles the kick or fills between, and write where the hits fall on one note. It has to be recognizable like that. Then add the notes.
+1. Drums first, then rhythm, then notes. Take the beat of the direction, or of the riff you start from, decide whether the part doubles the kick or fills between, and write where the hits fall on one note. It has to be recognizable like that. Then add the notes.
 2. Think in phrases of 2 or 4 bars with two halves that differ in at least two of these: strings, single notes or chords, muted or ringing, even or syncopated.
 3. Bring the idea back and change it. Common ways: same start with another ending, twice the same and then a contrast, the same shape moved to another root, a last time that is longer or lands lower. Or keep the riff and change one layer: the octave, the accents, the touch, the drums under it. A loop of one bar is a choice for a breakdown or a drone, not a default. Eight different bars are not a riff.
 4. Build it from this song: its hand shapes, its intervals, its way of muting. If the song moves on strings 5 and 4, the new part has a reason when it leaves them.
@@ -163,6 +191,23 @@ JSON
 - `direction` (`{ "code": "...", "track": 2 }`) names the direction the part is written from. Give it for every part that came from `suggest_directions`, short or long, and add `sheet` if the sheet is not next to the song. The answer says how many of its bars follow that rhythm. The count is rough and does not stop the save, so read the bars against the rhythm yourself and correct them if the part lost it. With a direction, `expect` may be an empty list, so that a guess about density does not bend the rhythm.
 - `differentFrom` lists versions with other candidates for the same bars. If the new part is nearly the same, nothing is saved.
 - For 3 or more played bars the answer gives the shape of each part: how many bars differ and whether any returns. Read it before you report. "No bar ever returns" means that the motif is missing. Fix that before you report.
+
+### Another time signature
+
+Change the time signature of bars with `set_time_signature` only when the user asks for another meter.
+
+```bash
+node scripts/guitarpro.mjs set_time_signature <<'JSON'
+{ "path": "/path/to/song.gp", "changes": [{ "from": 9, "to": 16, "numerator": 7, "denominator": 8 }] }
+JSON
+```
+
+- On tabs and drums a bar that becomes longer gets rests at its end. A bar that becomes shorter loses the rests past its new end. Empty bars stay empty.
+- If notes start or ring past the new end, nothing is saved and the answer lists them. Show the list to the user and ask before you call again with `cutNotes`, because those notes are removed.
+- `cutNotes` is also what allows a tie, slide or hammer-on over a bar line to be cut. This happens even when a bar only becomes longer and no note is removed: the new rests stand between the two notes. Without `cutNotes` nothing is saved and the answer lists the connections. Ask the user here as well.
+- A rest at the end is only a placeholder, and a phrase that lost its end is not a phrase in the new meter. Rewrite the changed bars with `replace_bars` afterwards, so that accents and phrase ends fit the new length, and correct the groove part of the brief.
+- Two refusals stay with `cutNotes`. A track without strings is never adjusted: if its notes lie past the new end, shorten those bars in Guitar Pro first or leave them out; otherwise the answer says which of its bars are left to correct there. And a note outside the changed bars that is tied to a removed note, or slides or hammers onto it, has to be rewritten with `replace_bars` first so that it stands alone.
+- Other refusals name the bars and what to do: repeat signs, bars with an unfinished tuplet, a fermata past the new end, ties on drums. Correct those bars or leave them out.
 
 ### Notation
 

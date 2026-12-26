@@ -15,6 +15,7 @@ const COMMANDS = [
   'save_song_brief',
   'read_bars',
   'replace_bars',
+  'set_time_signature',
   'compare_scores',
   'study_reference',
   'save_style_sheet',

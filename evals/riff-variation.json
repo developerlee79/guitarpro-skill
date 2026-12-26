@@ -1,0 +1,15 @@
+{
+  "skills": ["guitarpro"],
+  "query": "Bars 1 to 4 of song.gp are my main riff. It plays three times in a row, and the third time, bars 9 to 12, is still the same note for note. Write a variation of it into bars 9 to 12 so that the third time is not a plain copy. It should still clearly be my riff. You decide what to change, I will listen and tell you.",
+  "files": ["song.gp"],
+  "expected_behavior": [
+    "Starts from the notes of the user's riff in bars 1 to 4 instead of writing a new part",
+    "Keeps most of the riff: its rhythm or its hand shapes are still recognizable in bars 9 to 12",
+    "States what was changed, for example the last bar, the octave, the touch or the drums under it",
+    "Saves a new version file next to the song and leaves song.gp untouched",
+    "No bar outside 9 to 12 differs from the original",
+    "Describes the result with values the program measured and names the bars and the new file",
+    "Asks how it sounds instead of claiming that it sounds good"
+  ],
+  "checks": { "new_version": true, "bars": [9, 12] }
+}

@@ -29,7 +29,7 @@
     "url": "git+https://github.com/developerlee79/guitarpro-skill.git"
   },
   "dependencies": {
-    "@coderline/alphatab": "^1.9.0",
+    "@coderline/alphatab": "1.9.0",
     "@modelcontextprotocol/server": "^2.5.0",
     "fflate": "^0.8.4",
     "zod": "^4.6.7"

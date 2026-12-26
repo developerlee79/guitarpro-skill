@@ -10,6 +10,7 @@ import { EditError } from './errors.js';
 import { listScoreFiles, readScoreFile, resolvePath, saveNextVersion } from './files.js';
 import { NOTATION_GUIDE } from './guide.js';
 import { setTempos } from './tempo.js';
+import { setTimeSignatures } from './time-signature.js';
 import { checkForm, dealForms, describeForm, readFormCode, sheetIdOf, sheetIdOfForm } from './forms.js';
 import { describeScale } from './harmony.js';
 import { MEASURE_NAMES, checkExpectations, describeEffect, findPassage } from './intent.js';
@@ -562,6 +563,45 @@ export const OPERATIONS: readonly Operation[] = [
               `The brief does not describe the new ${tracks.length > 1 ? 'tracks' : 'track'} yet. Say in it what ${tracks.length > 1 ? 'they are' : 'it is'} for with save_song_brief and replacesExisting.${brief.isCurrent ? '' : ' replace_bars refuses until then.'}`,
             ]
           : []),
+      ].join('\n');
+    },
+  }),
+  operation({
+    name: 'set_time_signature',
+    title: 'Set time signature',
+    description:
+      'Give bars another time signature and save the result as a new version. On tabs and drums a bar that becomes longer gets rests at its end, and a bar that becomes shorter loses the rests past its new end. If notes lie past the new end, or the new rests would cut a tie, slide or hammer-on over a bar line, nothing is saved unless cutNotes is set. Empty bars stay empty. Tracks without strings are left as they are, and notes of theirs past the new end refuse the call. Use it only when the user asks for another meter, then rewrite the changed bars with replace_bars so that the phrases fit it.',
+    schema: z.strictObject({
+      path,
+      changes: z
+        .array(
+          z.strictObject({
+            from: number.describe('First bar that gets the time signature'),
+            to: number.optional().describe('Last bar. The same as "from" if omitted.'),
+            numerator: z.number().int().min(1).max(32).describe('Upper number: how many beats a bar has'),
+            denominator: z.literal([1, 2, 4, 8, 16, 32]).describe('Lower number: the note value of a beat'),
+          }),
+        )
+        .min(1)
+        .describe('Ranges of bars, which must not overlap'),
+      cutNotes: z
+        .boolean()
+        .optional()
+        .describe(
+          'Allows two losses. Notes that start or ring past the new end of a shortened bar are removed. And a tie, slide or hammer-on over a bar line may be cut by the new rests, which also happens when a bar only becomes longer. It does not lift two refusals: notes past the new end on a track without strings, and a note outside the changed bars that is tied to, slides into or hammers onto a removed note. Ask the user first.',
+        ),
+    }),
+    effect: 'adds a version',
+    run: async ({ path: file, changes, cutNotes = false }) => {
+      const { bytes, summary } = setTimeSignatures(await readScoreFile(file), changes, { cutNotes });
+      const after = loadScore(bytes);
+      const signatureLine = describeScore(after).split('\n').find((line) => line.startsWith('Time signature by bar'))!;
+      const brief = await loadBrief(file, after);
+      return [
+        `Saved ${await saveNextVersion(file, bytes)}`,
+        signatureLine,
+        ...summary,
+        ...(brief ? ['The brief still describes the old meter. Correct its groove part with save_song_brief and replacesExisting.'] : []),
       ].join('\n');
     },
   }),
