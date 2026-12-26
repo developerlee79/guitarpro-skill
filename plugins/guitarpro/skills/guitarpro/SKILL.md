@@ -44,7 +44,7 @@ The path of the program is relative to the folder of this file.
 ## What the program cannot do
 
 - Tracks and bars cannot be added or removed.
-- Time signatures, section names and lyrics cannot be changed.
+- Section names and lyrics cannot be changed.
 - Only tabs and drums can be edited, not tracks without strings.
 - Only `.gp` files of Guitar Pro 7 and 8 can be edited. Older formats can be read.
 
