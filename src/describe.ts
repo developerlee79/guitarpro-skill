@@ -78,7 +78,7 @@ export function hasNotes(bar: Bar): boolean {
   return repeatsPrevious(bar) || bar.voices.some((voice) => voice.beats.some((beat) => beat.notes.length > 0));
 }
 
-function ranges(bars: readonly Bar[]): string {
+export function ranges(bars: readonly { readonly index: number }[]): string {
   const runs = bars.reduce<[number, number][]>((found, { index }) => {
     const last = found.at(-1);
     return last && last[1] === index ? [...found.slice(0, -1), [last[0], index + 1]] : [...found, [index + 1, index + 1]];
@@ -146,7 +146,7 @@ export function describeDifferences(before: Score, after: Score): string {
   return [...counts, ...lines].join('\n') || 'The notes are identical.';
 }
 
-function changedBars(earlier: Staff | undefined, staff: Staff): Bar[] {
+export function changedBars(earlier: Staff | undefined, staff: Staff): Bar[] {
   if (!earlier) return [];
   const write = (bar: Bar) => [bar.simileMark, ...bar.voices.map((voice) => writeVoice(bar, voice))].join('|');
   return staff.bars.filter((bar, i) => earlier.bars[i] !== undefined && write(bar) !== write(earlier.bars[i]));

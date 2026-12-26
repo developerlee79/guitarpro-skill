@@ -33,6 +33,7 @@ The path of the program is relative to the folder of this file.
 | `suggest_directions` | `sheets`, `bar`, `count` (optional) |
 | `replace_bars` | `edits`, `intent`, `allowBrokenLinks` (optional, only after the user agrees) |
 | `set_tempo` | `tempos` |
+| `set_time_signature` | `changes`, `cutNotes` (optional, only after the user agrees) |
 | `compare_scores` | `before` and `after` instead of `path` |
 | `list_scores` | `folder` instead of `path` |
 
@@ -144,6 +145,23 @@ JSON
 - `direction` (`{ "code": "...", "track": 2 }`) names the direction the part is written from. Give it for every part that came from `suggest_directions`, short or long, and add `sheet` if the sheet is not next to the song. The answer says how many of its bars follow that rhythm. The count is rough and does not stop the save, so read the bars against the rhythm yourself and correct them if the part lost it. With a direction, `expect` may be an empty list, so that a guess about density does not bend the rhythm.
 - `differentFrom` lists versions with other candidates for the same bars. If the new part is nearly the same, nothing is saved.
 - For 3 or more played bars the answer gives the shape of each part: how many bars differ and whether any returns. Read it before you report. "No bar ever returns" means that the motif is missing. Fix that before you report.
+
+### Another time signature
+
+Change the time signature of bars with `set_time_signature` only when the user asks for another meter.
+
+```bash
+node scripts/guitarpro.mjs set_time_signature <<'JSON'
+{ "path": "/path/to/song.gp", "changes": [{ "from": 9, "to": 16, "numerator": 7, "denominator": 8 }] }
+JSON
+```
+
+- On tabs and drums a bar that becomes longer gets rests at its end. A bar that becomes shorter loses the rests past its new end. Empty bars stay empty.
+- If notes start or ring past the new end, nothing is saved and the answer lists them. Show the list to the user and ask before you call again with `cutNotes`, because those notes are removed.
+- `cutNotes` is also what allows a tie, slide or hammer-on over a bar line to be cut. This happens even when a bar only becomes longer and no note is removed: the new rests stand between the two notes. Without `cutNotes` nothing is saved and the answer lists the connections. Ask the user here as well.
+- A rest at the end is only a placeholder, and a phrase that lost its end is not a phrase in the new meter. Rewrite the changed bars with `replace_bars` afterwards, so that accents and phrase ends fit the new length, and correct the groove part of the brief.
+- Two refusals stay with `cutNotes`. A track without strings is never adjusted: if its notes lie past the new end, shorten those bars in Guitar Pro first or leave them out; otherwise the answer says which of its bars are left to correct there. And a note outside the changed bars that is tied to a removed note, or slides or hammers onto it, has to be rewritten with `replace_bars` first so that it stands alone.
+- Other refusals name the bars and what to do: repeat signs, bars with an unfinished tuplet, a fermata past the new end, ties on drums. Correct those bars or leave them out.
 
 ### Notation
 
