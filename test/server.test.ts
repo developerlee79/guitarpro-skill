@@ -58,6 +58,7 @@ describe('tools', () => {
   test('are offered with descriptions that clients do not cut off', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'add_track',
       'analyze_song',
       'compare_scores',
       'inspect_score',
@@ -81,7 +82,7 @@ describe('tools', () => {
   test('only commands that write are marked as changing files', async () => {
     const { tools } = await client.listTools();
     const changing = tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name);
-    expect(changing.sort()).toEqual(['repeat_sections', 'replace_bars', 'save_song_brief', 'save_song_plan', 'save_style_sheet', 'set_tempo', 'set_time_signature']);
+    expect(changing.sort()).toEqual(['add_track', 'repeat_sections', 'replace_bars', 'save_song_brief', 'save_song_plan', 'save_style_sheet', 'set_tempo', 'set_time_signature']);
     const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name);
     expect(destructive.sort()).toEqual(['save_song_brief', 'save_song_plan', 'save_style_sheet']);
   });

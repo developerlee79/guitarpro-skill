@@ -1,9 +1,10 @@
 import { basename, dirname } from 'node:path';
 import { z } from 'zod';
+import { addTracks } from './add-track.js';
 import { analyzeSong } from './analyze.js';
 import { BRIEF_PARTS, loadBrief, saveBrief } from './brief.js';
 import { assertSketch, checkDifference, checkDirection, describeShapes } from './candidate.js';
-import { describeBars, describeDifferences, describeScore } from './describe.js';
+import { describeBars, describeDifferences, describeScore, describeStaff } from './describe.js';
 import { dealDirections, describeDirection, readCode, settingAt } from './directions.js';
 import { EditError } from './errors.js';
 import { listScoreFiles, readScoreFile, resolvePath, saveNextVersion } from './files.js';
@@ -520,6 +521,48 @@ export const OPERATIONS: readonly Operation[] = [
         `Saved ${await saveNextVersion(file, bytes)}`,
         tempoLine,
         ...(brief ? [`The brief still describes the old tempo. Correct its tempo and groove part with save_song_brief and replacesExisting.`] : []),
+      ].join('\n');
+    },
+  }),
+  operation({
+    name: 'add_track',
+    title: 'Add track',
+    description:
+      'Add empty drum, bass or guitar tracks after the existing ones and save the result as a new version. Every existing track stays as it is. Use it when the user wants a part for an instrument the song has no track for, and ask before adding. Then write the part with replace_bars.',
+    schema: z.strictObject({
+      path,
+      tracks: z
+        .array(
+          z.strictObject({
+            instrument: z.enum(['drums', 'bass', 'guitar']),
+            name: z.string().trim().min(1).max(40).optional().describe('Name of the track. "Drums", "Bass" or "Guitar" if omitted.'),
+            tuning: z
+              .array(z.string())
+              .min(3)
+              .max(10)
+              .optional()
+              .describe(
+                'Only for bass and guitar: the strings from the highest to the lowest, as inspect_score lists them, such as ["G2", "D2", "A1", "E1"]. If omitted, a guitar gets the tuning of the first guitar of the song and a bass its lowest four strings an octave lower. Without a guitar in the song, standard tuning.',
+              ),
+          }),
+        )
+        .min(1)
+        .max(4),
+    }),
+    effect: 'adds a version',
+    run: async ({ path: file, tracks }) => {
+      const bytes = addTracks(await readScoreFile(file), tracks);
+      const after = loadScore(bytes);
+      const brief = await loadBrief(file, after);
+      return [
+        `Saved ${await saveNextVersion(file, bytes)}`,
+        ...after.tracks.slice(-tracks.length).map((track) => `Track ${track.index + 1}: ${track.name}, ${describeStaff(track.staves[0]!)}`),
+        'The new bars are empty. Write them with replace_bars.',
+        ...(brief
+          ? [
+              `The brief does not describe the new ${tracks.length > 1 ? 'tracks' : 'track'} yet. Say in it what ${tracks.length > 1 ? 'they are' : 'it is'} for with save_song_brief and replacesExisting.${brief.isCurrent ? '' : ' replace_bars refuses until then.'}`,
+            ]
+          : []),
       ].join('\n');
     },
   }),

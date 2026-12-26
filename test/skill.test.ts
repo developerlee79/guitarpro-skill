@@ -20,6 +20,7 @@ const COMMANDS = [
   'study_reference',
   'save_style_sheet',
   'suggest_directions',
+  'add_track',
 ];
 const LONG_TEXT = 'A sufficiently long description of the song for the brief.';
 
