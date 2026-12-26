@@ -12,6 +12,7 @@ Attach a `.gp` file, say what you want, and get a new version back. Only the bar
 - "The chorus is boring. What could we do?"
 - "Make bars 77 to 84 half-time. Snare once every two bars, guitar and kick locked, lead and synth out."
 - "Keep the bassline in bars 9 to 16 and write a new guitar and drum part over it."
+- "This song has only a guitar. Add drums and a bass and write them under the first riff."
 - "I liked the previous version better. Go back and only change the drums."
 
 Open requests get 2 or 3 concrete options first, because they can lead to very different music. Concrete requests are carried out right away.
@@ -85,6 +86,7 @@ Every change is saved as a new file (`song-v2.gp`, `song-v3.gp`). Nothing is ove
 | `suggest_directions` | Contrasting directions for a new part from style sheets |
 | `replace_bars` | Replace bars on one or more tracks, check the intended effect and save a new version |
 | `set_tempo` | Set the tempo at the start of bars |
+| `add_track` | Add empty drum, bass or guitar tracks to write into |
 | `compare_scores` | Bars that differ between two versions |
 | `list_scores` | Guitar Pro files and saved versions in a folder |
 
@@ -99,8 +101,9 @@ The program checks that the entries really differ, combines them at random and h
 ## Limits
 
 - Editing needs a Guitar Pro 7 or 8 file (`.gp`). Older formats can be read. Save them as `.gp` in Guitar Pro to edit them.
-- Tracks and bars cannot be added yet. Time signatures, sections and lyrics cannot be changed yet. The tempo can be set, except in songs synchronised with an audio recording.
+- Bars cannot be added yet. Time signatures, sections and lyrics cannot be changed yet. The tempo can be set, except in songs synchronised with an audio recording.
 - Only tabs and drums can be edited, not tracks without strings.
+- Drum, bass and guitar tracks can be added. They start with a plain MIDI sound, so choose their sound in Guitar Pro. Tracks cannot be removed.
 - The measurements say what the notes do, not whether they sound good. Claude cannot hear the result. You can.
 - In a skill, Claude is told to use only this program, but nothing can force it to. The MCP server is stricter in clients without shell or file tools, because there it offers the only way to a file.
 

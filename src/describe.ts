@@ -63,7 +63,7 @@ function keyOf(masterBar: MasterBar): string {
   return `${name}, ${alphaTab.model.KeySignatureType[bar.keySignatureType]!.toLowerCase()}`;
 }
 
-function describeStaff(staff: Staff): string {
+export function describeStaff(staff: Staff): string {
   if (staff.isPercussion) {
     const sounds = listDrumSounds(staff).map((sound) => `"${sound}"`);
     return `drums, sounds: ${sounds.join(' ') || 'not listed in this file'}`;
@@ -119,8 +119,11 @@ function describeEachBar(bars: readonly BarNotation[], repeated: ReadonlySet<num
 
 export function describeDifferences(before: Score, after: Score): string {
   const isSameLayout = before.tracks.length === after.tracks.length;
+  const hasSameName = (track: Track | undefined) => track !== undefined && before.tracks[track.index]?.name === track.name;
   const counterpartOf = (track: Track) =>
-    isSameLayout ? before.tracks[track.index] : before.tracks.find(({ name }) => name === track.name);
+    isSameLayout || hasSameName(track)
+      ? before.tracks[track.index]
+      : before.tracks.find((earlier) => earlier.name === track.name && !hasSameName(after.tracks[earlier.index]));
   const lines = after.tracks.flatMap((track) => {
     const title = `Track ${track.index + 1} ${track.name}`;
     const earlier = counterpartOf(track);
@@ -146,7 +149,7 @@ export function describeDifferences(before: Score, after: Score): string {
   return [...counts, ...lines].join('\n') || 'The notes are identical.';
 }
 
-function changedBars(earlier: Staff | undefined, staff: Staff): Bar[] {
+export function changedBars(earlier: Staff | undefined, staff: Staff): Bar[] {
   if (!earlier) return [];
   const write = (bar: Bar) => [bar.simileMark, ...bar.voices.map((voice) => writeVoice(bar, voice))].join('|');
   return staff.bars.filter((bar, i) => earlier.bars[i] !== undefined && write(bar) !== write(earlier.bars[i]));

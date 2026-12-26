@@ -33,6 +33,7 @@ The path of the program is relative to the folder of this file.
 | `suggest_directions` | `sheets`, `bar`, `count` (optional) |
 | `replace_bars` | `edits`, `intent`, `allowBrokenLinks` (optional, only after the user agrees) |
 | `set_tempo` | `tempos` |
+| `add_track` | `tracks` (only after the user agrees) |
 | `compare_scores` | `before` and `after` instead of `path` |
 | `list_scores` | `folder` instead of `path` |
 
@@ -112,7 +113,25 @@ Before each section, read its line in the plan and the bars before it. The plan 
 3. Bring the idea back and change it. Common ways: same start with another ending, twice the same and then a contrast, the same shape moved to another root, a last time that is longer or lands lower. Or keep the riff and change one layer: the octave, the accents, the touch, the drums under it. A loop of one bar is a choice for a breakdown or a drone, not a default. Eight different bars are not a riff.
 4. Build it from this song: its hand shapes, its intervals, its way of muting. If the song moves on strings 5 and 4, the new part has a reason when it leaves them.
 5. Leave space on purpose, and decide whether beat 1 is struck. An accent needs quieter hits or silence before it.
-6. If the song has drums and bass, write them with it. If not, say which beat you imagined.
+6. If the song has drums and bass, write them with it. If it has no track for them, say which beat you imagined, or offer to add the tracks.
+
+### A new track
+
+When the user wants drums, a bass or another guitar and the song has no track for it, ask whether to add one. Then run `add_track`:
+
+```bash
+node scripts/guitarpro.mjs add_track <<'JSON'
+{ "path": "/path/to/song.gp", "tracks": [{ "instrument": "drums" }, { "instrument": "bass" }] }
+JSON
+```
+
+- The new tracks come after the existing ones, and every bar of them is empty. Nothing else changes. The result is a new version.
+- `instrument` is `drums`, `bass` or `guitar`. `name` is optional.
+- `tuning` lists the strings from the highest to the lowest, as `inspect_score` does. Without it a guitar gets the tuning of the first guitar of the song, and a bass gets its lowest four strings an octave lower. Read the tuning in the answer and tell the user. Add the track again with `tuning` if they want another one.
+- The answer lists the sounds of a new drum track.
+- A saved brief no longer covers every track, and editing is refused until it does. Say in it what the new tracks are for, with `save_song_brief` and `replacesExisting`. Then write the parts with `replace_bars`.
+- New tracks play with a plain MIDI sound. Tell the user that they can choose another sound in Guitar Pro.
+- A bass or guitar needs two free MIDI channels, and a song has room for about seven such tracks. If `add_track` refuses for that reason, the track has to be added in Guitar Pro.
 
 ### Saving
 
